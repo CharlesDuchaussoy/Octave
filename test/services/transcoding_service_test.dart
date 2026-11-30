@@ -52,6 +52,13 @@ void main() {
         reason: 'a format alone makes the server convert the song');
   });
 
+  test('a cable counts as Wi-Fi', () async {
+    final service =
+        await load(smart(wifi: 0, mobile: 192), network: 'ethernet');
+
+    expect(service.streamBitRate, isNull);
+  });
+
   test('nothing is converted when the setting is off', () async {
     final service = await load({'transcoding_wifi_bitrate': 128});
 

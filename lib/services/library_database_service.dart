@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../models/models.dart';
+import '../octave/desktop/windows_database.dart';
 
 class LibraryDatabaseService {
   static const String _dbName = 'musly_library.db';
@@ -17,14 +21,19 @@ class LibraryDatabaseService {
   }
 
   Future<Database> _initDatabase() async {
-    final databasesPath = await getDatabasesPath();
-    final dbPath = join(databasesPath, _dbName);
+    final onWindows = !kIsWeb && Platform.isWindows;
+    final factory = onWindows ? windowsDatabaseFactory : databaseFactory;
+    final databasesPath = onWindows
+        ? await windowsDatabasesPath()
+        : await getDatabasesPath();
 
-    return openDatabase(
-      dbPath,
-      version: _dbVersion,
-      onCreate: _onCreate,
-      onUpgrade: _onUpgrade,
+    return factory.openDatabase(
+      join(databasesPath, _dbName),
+      options: OpenDatabaseOptions(
+        version: _dbVersion,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+      ),
     );
   }
 
