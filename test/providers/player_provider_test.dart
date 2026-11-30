@@ -112,6 +112,108 @@ void main() {
       expect(player.currentSong?.id, 'b');
     });
 
+    test('pressing Play again does not load the song again', () async {
+      SharedPreferences.setMockInitialValues({
+        'persistent_queue': '[{"id":"a","title":"A"}]',
+        'persistent_queue_index': 0,
+        'persistent_queue_song_id': 'a',
+      });
+      final audio = _FakeAudioPlugin()..install();
+      final server = _ReachableSubsonic();
+      final configured = Completer<void>();
+      server.startup = configured.future;
+      final player = PlayerProvider(
+        server,
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        MuslyAudioHandler(),
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(() async {
+        await player.stop();
+        player.dispose();
+      });
+      await until(() => player.currentSong != null);
+
+      final presses = [player.play(), player.play(), player.play()];
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(player.isPlaying, isTrue);
+      configured.complete();
+      await Future.wait(presses);
+
+      expect(audio.loads.length, 1);
+      expect(player.isPlaying, isTrue);
+    });
+
+    test('a pause while the song loads keeps it paused', () async {
+      SharedPreferences.setMockInitialValues({
+        'persistent_queue': '[{"id":"a","title":"A"}]',
+        'persistent_queue_index': 0,
+        'persistent_queue_song_id': 'a',
+      });
+      final audio = _FakeAudioPlugin()..install();
+      final server = _ReachableSubsonic();
+      final configured = Completer<void>();
+      server.startup = configured.future;
+      final player = PlayerProvider(
+        server,
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        MuslyAudioHandler(),
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(() async {
+        await player.stop();
+        player.dispose();
+      });
+      await until(() => player.currentSong != null);
+
+      final pressed = player.play();
+      await Future<void>.delayed(Duration.zero);
+      await player.pause();
+      configured.complete();
+      await pressed;
+
+      expect(audio.plays, 0);
+      expect(player.isPlaying, isFalse);
+    });
+
+    test('a song made ready in the car starts without loading again',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'persistent_queue': '[{"id":"a","title":"A"}]',
+        'persistent_queue_index': 0,
+        'persistent_queue_song_id': 'a',
+      });
+      final audio = _FakeAudioPlugin()..install();
+      final player = PlayerProvider(
+        _ReachableSubsonic(),
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        MuslyAudioHandler(),
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(() async {
+        await player.stop();
+        player.dispose();
+      });
+
+      await player.preparePlayback();
+      expect(audio.loads.length, 1);
+      expect(audio.plays, 0);
+      expect(player.isPlaying, isFalse);
+
+      await player.play();
+      await until(() => audio.plays == 1);
+      expect(audio.loads.length, 1);
+    });
+
     test('a pause ends the attempts to bring a stream back', () async {
       SharedPreferences.setMockInitialValues({
         'persistent_queue': '[{"id":"a","title":"A"}]',

@@ -23,6 +23,7 @@ abstract class AndroidAutoDelegate {
   Future<void> playSong(Song song, {List<Song>? playlist, int startIndex});
   Future<void> skipToIndex(int index);
   Future<void> play();
+  Future<void> preparePlayback();
   Future<void> shuffleLibrary();
   Future<void> toggleStar(Song song);
 }
@@ -114,9 +115,15 @@ class AndroidAutoService {
     try {
       switch (parentId) {
         case AudioService.browsableRootId:
+          // The car just connected: have the song ready for Play.
+          _playerDelegate?.preparePlayback().ignore();
           return await _buildRootItems();
 
         case AudioService.recentRootId:
+          final current = _playerDelegate?.currentSong;
+          if (current != null) return [_songToMediaItem(current)];
+          return await _buildRecentItems();
+
         case _idRecent:
           return await _buildRecentItems();
 

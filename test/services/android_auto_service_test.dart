@@ -30,6 +30,7 @@ void main() {
     mockPlayer = MockPlayerDelegate();
     mockLibrary = MockLibraryDelegate();
 
+    when(() => mockPlayer.preparePlayback()).thenAnswer((_) async {});
     when(() => mockOffline.isOfflineMode).thenReturn(false);
     when(() => mockSubsonic.getCoverArtUrl(any(), size: any(named: 'size'))).thenReturn('http://cover.url');
     when(() => mockLibrary.getCoverArtUrl(any())).thenReturn('http://cover.url');
@@ -109,6 +110,24 @@ void main() {
       expect(items[0].title, 'Album 1');
       expect(items[0].id, 'auto_album_a1');
     });
+  });
+
+  test('the song gets ready when the car connects', () async {
+    when(() => mockPlayer.currentSong).thenReturn(null);
+    when(() => mockPlayer.queue).thenReturn([]);
+
+    await service.getChildren(AudioService.browsableRootId);
+
+    verify(() => mockPlayer.preparePlayback()).called(1);
+  });
+
+  test('what to resume is the current song', () async {
+    when(() => mockPlayer.currentSong)
+        .thenReturn(Song(id: 'now', title: 'Now'));
+
+    final items = await service.getChildren(AudioService.recentRootId);
+
+    expect(items.single.id, 'auto_song_now');
   });
 
   test('the saved library shows before the server answers', () async {

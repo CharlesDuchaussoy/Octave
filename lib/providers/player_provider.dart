@@ -209,7 +209,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _audioHandler.onSkipNext = skipNext;
     _audioHandler.onSkipPrevious = skipPrevious;
     _audioHandler.onSeekTo = seek;
-    _audioHandler.onTogglePlayPause = togglePlayPause;
+    _audioHandler.onPrepare = preparePlayback;
     _audioHandler.onSetRemoteVolume = _onRemoteVolumeChange;
     _audioHandler.onSetRepeatMode = (mode) {
       switch (mode) {
@@ -303,6 +303,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         _duration = Duration(seconds: songDurationSecs);
       }
       notifyListeners();
+      _updateAndroidAuto();
       debugPrint(
           'Restored persistent queue: ${restoredSongs.length} songs, index $targetIndex, position $_position');
     } catch (e) {
@@ -964,7 +965,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         if (_isRenderingRemotely || _needsReload) return;
 
         final wasPlaying = _isPlaying;
-        _isPlaying = state.playing;
+        // The player says it is paused while a song loads.
+        _isPlaying = state.playing || _startingUp;
 
         if (wasPlaying != _isPlaying && !_reactivatingSession) {
           debugPrint(
@@ -1179,6 +1181,46 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _updateAndroidAuto();
   }
 
+  /// Changes with each command that starts, pauses or replaces a song: a
+  /// song still loading for an older one must not start.
+  int _startRun = 0;
+
+  /// The run whose song is loading, when [playSong] or [play] loads it.
+  int? _loadingRun;
+  bool get _startingUp => _loadingRun == _startRun;
+
+  /// The current song being loaded, by [play] or ahead of it.
+  Future<void>? _preparing;
+
+  Future<void> _prepareOnce({bool Function()? recover}) =>
+      _preparing ??= _prepareCurrentSong(recover: recover)
+          .whenComplete(() => _preparing = null);
+
+  bool get _needsPreparing =>
+      _currentSong != null &&
+      (_needsReload ||
+          _audioPlayer.audioSource == null ||
+          _audioPlayer.processingState == ProcessingState.idle ||
+          _audioPlayer.processingState == ProcessingState.completed);
+
+  /// Loads the current song without playing it, so Play is immediate: the
+  /// car asks for it, or just connected.
+  @override
+  Future<void> preparePlayback() async {
+    await _queueRestored;
+    if (_isPlaying ||
+        _startingUp ||
+        _isPlayingRadio ||
+        _isRenderingRemotely ||
+        _jukeboxService.enabled ||
+        _audioPlayer.processingState == ProcessingState.completed ||
+        !_needsPreparing) {
+      return;
+    }
+    _audioHandler.markActive();
+    await _prepareOnce();
+  }
+
   /// Ends a recovery in progress, for a new command.
   void _cancelRecovery() {
     if (_recovery.active) _isLoading = false;
@@ -1205,6 +1247,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   Future<void> _fadeOutAndPause() async {
     try {
       if (!_isPlaying) return;
+      _startRun++;
+      _isLoading = false;
       _cancelRecovery();
       final currentVol =
           _audioPlayer.volume > 0 ? _audioPlayer.volume : _volume;
@@ -1307,7 +1351,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     if (!kIsWeb) {
       try {
         final session = await AudioSession.instance;
-        await session.setActive(true);
+        if (!await session.setActive(true)) {
+          // Android 17 refuses it until the media service runs.
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          final granted = await session.setActive(true);
+          debugPrint('[Player] audio focus refused, then $granted');
+        }
       } catch (e) {
         debugPrint('[Player] setActive error: $e');
       }
@@ -1500,6 +1549,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _isPlayingRadio = false;
     _currentRadioStation = null;
     _cancelRecovery();
+    final run = ++_startRun;
 
     if (_jukeboxService.enabled) {
       final targetPlaylist = (playlist ?? [song]).toList();
@@ -1526,6 +1576,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     notifyListeners();
 
     try {
+      _loadingRun = run;
       if (playlist != null) {
         bool isSameQueue = _queue.length == playlist.length;
         if (isSameQueue) {
@@ -1551,6 +1602,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
             await _seekToIndex(targetIndex);
             return;
           } else if (targetIndex == _currentIndex && !_isPlaying) {
+            _loadingRun = null;
             await play();
             return;
           }
@@ -1730,6 +1782,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
             }
           }
           await _applyReplayGain(song);
+          // Paused, or another song chosen, while it loaded.
+          if (run != _startRun) return;
           await _ensureAudioFocus(_startPlayback);
         } else {
           final String playUrl;
@@ -1791,6 +1845,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       _updateAndroidAuto();
     } catch (e) {
       debugPrint('[Player] âœ— Error playing song "${song.title}": $e');
+      if (run != _startRun) return;
       // Without network, keep trying instead of stopping at once.
       _position = initialPosition ?? Duration.zero;
       if (!_recoverFrom(e, starting: true)) {
@@ -1799,7 +1854,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       }
       _updateAndroidAuto();
     } finally {
-      _isLoading = _recovery.active;
+      if (_loadingRun == run) _loadingRun = null;
+      if (run == _startRun) _isLoading = _recovery.active;
       notifyListeners();
     }
   }
@@ -1813,6 +1869,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
 
     _cancelRecovery();
+    _startRun++;
     _isLoading = true;
     notifyListeners();
 
@@ -1939,7 +1996,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         return;
       }
       // The car can ask to play while the app is still starting.
-      if (_currentSong == null) await _queueRestored;
+      if (_currentSong == null) {
+        final run = _startRun;
+        await _queueRestored;
+        if (run != _startRun) return;
+      }
       if (_currentSong == null && !_isPlayingRadio) {
         // Nothing to resume: play something rather than nothing.
         _isPlaying = false;
@@ -1948,14 +2009,22 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         notifyListeners();
         return;
       }
-      if (_currentSong != null &&
-          (_needsReload ||
-              _audioPlayer.audioSource == null ||
-              _audioPlayer.processingState == ProcessingState.idle ||
-              _audioPlayer.processingState == ProcessingState.completed)) {
-        await _prepareCurrentSong(recover: true);
-        if (_recovery.active) return;
+      // It starts by itself once loaded: loading it again would only start
+      // the wait over.
+      if (_startingUp && _preparing == null) return;
+      final run = _startRun;
+      _loadingRun = run;
+      try {
+        final preparing = _preparing;
+        if (preparing != null) await preparing;
+        if (run == _startRun && !_recovery.active && _needsPreparing) {
+          await _prepareOnce(recover: () => run == _startRun);
+        }
+      } finally {
+        if (_loadingRun == run) _loadingRun = null;
       }
+      // Paused, or another song chosen, while it loaded.
+      if (run != _startRun || _recovery.active) return;
       await _ensureAudioFocus(() async {
         try {
           await _applyReplayGain(_currentSong);
@@ -1980,6 +2049,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   Future<void> pause() async {
     _isManuallyPaused = true;
     _wasPlayingBeforeInterruption = false;
+    _startRun++;
+    _isLoading = false;
     _cancelRecovery();
 
     _isPlaying = false;
@@ -2017,6 +2088,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   }
 
   Future<void> stop() async {
+    _startRun++;
+    _isLoading = false;
     _cancelRecovery();
     if (_castService.isConnected) {
       await _castService.stop();
@@ -2452,6 +2525,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   }
 
   void clearQueue() {
+    _startRun++;
+    _isLoading = false;
+    _audioHandler.markStopped();
     _cancelRecovery();
     _needsReload = false;
     _queue.clear();
@@ -2467,6 +2543,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   }
 
   Future<void> resetForServerSwitch() async {
+    _startRun++;
+    _isLoading = false;
+    _audioHandler.markStopped();
     _cancelRecovery();
     _needsReload = false;
     _stopFade();
@@ -2629,7 +2708,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _audioHandler.setRecovering(false);
   }
 
-  Future<void> _prepareCurrentSong({bool recover = false}) async {
+  Future<void> _prepareCurrentSong({bool Function()? recover}) async {
     if (_currentSong == null) return;
 
     if (_jukeboxService.enabled) return;
@@ -2673,7 +2752,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       }
     } catch (e) {
       debugPrint('Error preparing current song after restore: $e');
-      if (recover) _recoverFrom(e, starting: true);
+      if (recover?.call() ?? false) _recoverFrom(e, starting: true);
     }
   }
 

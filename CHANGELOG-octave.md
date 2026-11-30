@@ -12,6 +12,9 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 - La reprise charge le titre directement au bon endroit.
 - Toucher un titre de la file en pause le lance, toucher un titre d'un album ou d'une playlist met cette liste dans la file et non toute la bibliothèque, et un titre introuvable ne reste plus en chargement.
 - Quand le réseau se coupe (tunnel, zone blanche), Octave attend et reprend le même titre au même endroit, pendant 10 minutes au plus, au lieu de passer les titres suivants puis de s'arrêter.
+- En voiture, un seul appui suffit : appuyer de nouveau pendant le chargement ne met plus en pause et ne recharge plus le titre, et une pause pendant le chargement est respectée.
+- Octave se déclare en lecture dès l'appui et garde son service actif quand il charge un titre : Android pouvait sinon refuser ce service et couper le son, surtout depuis Android 17.
+- Le titre à reprendre se charge dès que la voiture se connecte, et c'est bien lui que la voiture propose de reprendre.
 - Lecture avec une file vide lance des titres au hasard.
 - Le menu de la voiture s'affiche avec la bibliothèque du téléphone sans attendre le serveur, et une longue file s'affiche autour du titre en cours.
 - « Aléatoire » prépare 100 titres au lieu de toute la bibliothèque.
