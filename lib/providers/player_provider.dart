@@ -681,9 +681,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
   ConcatenatingAudioSource? _concatenatingSource;
 
-  Timer? _windowsPositionTimer;
-  Duration? _lastPolledPosition;
-
   String? _lastPreloadedSongId;
 
   void _checkAndPreloadNextSong(Duration position) {
@@ -971,30 +968,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         if (wasPlaying != _isPlaying && !_reactivatingSession) {
           debugPrint(
               '[Player] ${_isPlaying ? 'â–¶ Playing' : 'â¸ Paused'} â€” "${_currentSong?.title ?? 'unknown'}" (${state.processingState.name})');
-
-          if (_isPlaying && (Platform.isWindows || Platform.isLinux || Platform.isMacOS) && !_isRenderingRemotely) {
-            _windowsPositionTimer?.cancel();
-            _lastPolledPosition = null;
-            _windowsPositionTimer = Timer.periodic(
-              const Duration(milliseconds: 500),
-              (_) {
-                final pos = _audioPlayer.position;
-                if (_lastPolledPosition == null ||
-                    pos.inMilliseconds != _lastPolledPosition!.inMilliseconds) {
-                  _lastPolledPosition = pos;
-                  _position = pos;
-                  _positionController.add(pos);
-                  _checkAndPreloadNextSong(pos);
-                  notifyListeners();
-                  _updateAllServices();
-                }
-              },
-            );
-          } else {
-            _windowsPositionTimer?.cancel();
-            _windowsPositionTimer = null;
-            _lastPolledPosition = null;
-          }
         }
 
         // The completed state can be emitted again (pause, audio focus):
@@ -1063,7 +1036,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       (duration) {
         if (_isRenderingRemotely || _needsReload) return;
 
-        _duration = duration ?? Duration.zero;
+        _duration = _trackDuration(duration);
         notifyListeners();
         _updateAndroidAuto();
       },
@@ -1091,6 +1064,16 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         debugPrint('Current index stream error (can be ignored): $error');
       },
     );
+  }
+
+  /// How long the current song lasts. The player knows nothing while a song
+  /// loads, and only guesses for a song being converted: the server knows.
+  Duration _trackDuration(Duration? reported) {
+    final known = Duration(seconds: _currentSong?.duration ?? 0);
+    if (reported == null || reported <= Duration.zero) return known;
+    if (known == Duration.zero) return reported;
+    final gap = (reported - known).abs();
+    return gap > const Duration(seconds: 2) ? known : reported;
   }
 
   /// The stream of the current song failed: it must be loaded again, and
@@ -1624,6 +1607,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       _lastPreloadedSongId = null;
       _resolvedArtworkUrl = _resolveInitialArtworkUrl(song);
       _position = Duration.zero;
+      _duration = _trackDuration(null);
 
       _resetScrobbleTracking(song);
       notifyListeners();
@@ -3051,7 +3035,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _jukeboxPollTimer?.cancel();
     _jukeboxService.removeListener(_onJukeboxEnabledChanged);
 
-    _windowsPositionTimer?.cancel();
     _castSyncTimer?.cancel();
     _castEndCheck?.cancel();
     _reporter.dispose();
