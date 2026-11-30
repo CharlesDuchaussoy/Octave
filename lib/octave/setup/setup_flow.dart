@@ -328,7 +328,7 @@ class _SetupFlowState extends State<SetupFlow> {
         _mobileBitrate != TranscodeBitrate.original;
     await transcoding.setWifiBitrate(_wifiBitrate);
     await transcoding.setMobileBitrate(_mobileBitrate);
-    if (transcode) await transcoding.setFormat(TranscodeFormat.opus);
+    if (transcode) await transcoding.setFormat(TranscodeFormat.mp3);
     await transcoding.setSmartEnabled(transcode);
     await transcoding.setEnabled(transcode);
   }

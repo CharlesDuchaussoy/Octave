@@ -177,7 +177,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _initializeAutoDj();
     _wireAudioHandlerCallbacks();
 
-    _restoreQueueState();
+    _queueRestored = _restoreQueueState();
 
     WidgetsBinding.instance.addObserver(this);
   }
@@ -253,6 +253,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
   }
 
+  /// Completes once the queue of the last session is back.
+  late final Future<void> _queueRestored;
+
+  /// Completes once the downloaded songs are known.
+  late final Future<void> _offlineReady;
+
   Future<void> _restoreQueueState() async {
     try {
       _prefs ??= await SharedPreferences.getInstance();
@@ -274,6 +280,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       }).toList();
 
       if (restoredSongs.isEmpty) return;
+      // Something already plays: the old queue must not replace it.
+      if (_currentSong != null || _queue.isNotEmpty) return;
 
       final savedIndex = _prefs!.getInt(_keyQueueIndex) ?? 0;
       final savedSongId = _prefs!.getString(_keyQueueSongId);
@@ -929,8 +937,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       notifyListeners();
     });
 
-    _offlineService.initialize().then((_) {
+    _offlineReady = _offlineService.initialize().then((_) {
       _offlineService.resumeIncompleteDownloads(_subsonicService);
+    }).catchError((Object e) {
+      debugPrint('[Player] downloads not loaded: $e');
     });
 
     _storageService.getRepeatMode().then((saved) {
@@ -1577,7 +1587,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
         if (_gaplessEnabled) {
           try {
-            await _buildAndSetConcatenatingSource(initialIndex: _currentIndex);
+            await _buildAndSetConcatenatingSource(
+                initialIndex: _currentIndex, initialPosition: initialPosition);
           } catch (e) {
             if (!_hasPlayedOnce) {
               debugPrint(
@@ -1585,14 +1596,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
               );
               await Future.delayed(const Duration(milliseconds: 100));
               await _buildAndSetConcatenatingSource(
-                  initialIndex: _currentIndex);
+                  initialIndex: _currentIndex,
+                  initialPosition: initialPosition);
               _hasPlayedOnce = true;
             } else {
               rethrow;
             }
-          }
-          if (initialPosition != null && initialPosition > Duration.zero) {
-            await _audioPlayer.seek(initialPosition);
           }
           await _applyReplayGain(song);
           await _ensureAudioFocus(_startPlayback);
@@ -1605,14 +1614,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
             if (offlinePath != null) {
               playUrl = 'file://$offlinePath';
             } else {
-              final maxBitRate = _transcodingService.enabled
-                  ? _transcodingService.currentBitRate
-                  : null;
-              final format = _transcodingService.enabled
-                  ? _transcodingService.format
-                  : null;
               playUrl = _subsonicService.getStreamUrl(song.id,
-                  maxBitRate: maxBitRate, format: format);
+                  maxBitRate: _transcodingService.streamBitRate,
+                  format: _transcodingService.streamFormat);
             }
           }
 
@@ -1801,6 +1805,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         await skipNext();
         return;
       }
+      // The car can ask to play while the app is still starting.
+      if (_currentSong == null) await _queueRestored;
       if (_currentSong != null &&
           (_audioPlayer.audioSource == null ||
               _audioPlayer.processingState == ProcessingState.idle ||
@@ -2447,22 +2453,27 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     if (offlinePath != null) {
       return AudioSource.uri(Uri.file(offlinePath));
     }
-    final maxBitRate =
-        _transcodingService.enabled ? _transcodingService.currentBitRate : null;
-    final format =
-        _transcodingService.enabled ? _transcodingService.format : null;
     final url = _subsonicService.getStreamUrl(song.id,
-        maxBitRate: maxBitRate, format: format);
+        maxBitRate: _transcodingService.streamBitRate,
+        format: _transcodingService.streamFormat);
     return AudioSource.uri(Uri.parse(url), tag: song.id);
   }
 
-  Future<void> _buildAndSetConcatenatingSource(
-      {required int initialIndex}) async {
+  Future<void> _buildAndSetConcatenatingSource({
+    required int initialIndex,
+    Duration? initialPosition,
+  }) async {
+    // Addresses need the server, the quality settings and the downloads.
+    await _subsonicService.startup;
+    await _transcodingService.ready;
+    await _offlineReady;
     final children = await Future.wait(_queue.map(_buildAudioSourceForSong));
     _concatenatingSource = ConcatenatingAudioSource(children: children);
     await _audioPlayer.setAudioSource(
       _concatenatingSource!,
       initialIndex: initialIndex,
+      // Loading at the start and seeking after would download twice.
+      initialPosition: initialPosition,
       preload: true,
     );
   }
@@ -2478,7 +2489,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         : _position;
     try {
       if (_gaplessEnabled && _queue.isNotEmpty) {
-        await _buildAndSetConcatenatingSource(initialIndex: _currentIndex);
+        await _buildAndSetConcatenatingSource(
+          initialIndex: _currentIndex,
+          initialPosition: resumeAt,
+        );
+        return;
       } else {
         final String playUrl;
         if (_currentSong!.isLocal == true && _currentSong!.path != null) {

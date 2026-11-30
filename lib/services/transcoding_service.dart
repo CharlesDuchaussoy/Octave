@@ -32,7 +32,10 @@ class TranscodeFormat {
   static const String opus = 'opus';
   static const String aac = 'aac';
 
-  static const List<String> options = [original, mp3, opus, aac];
+  /// Opus is not offered: ExoPlayer reads the end of an Ogg file before it
+  /// plays it. While the server converts the song it cannot jump there, so
+  /// the phone downloaded the whole song before the first sound.
+  static const List<String> options = [original, mp3, aac];
 
   static String getLabel(String format) {
     switch (format) {
@@ -77,12 +80,32 @@ class TranscodingService extends ChangeNotifier {
           : _mobileBitrate)
       : _wifiBitrate;
   String get format => _format;
+
+  /// Bitrate to ask the server for, or null for the original file.
+  int? get streamBitRate =>
+      _enabled && currentBitRate != TranscodeBitrate.original
+          ? currentBitRate
+          : null;
+
+  /// Format to ask the server for, or null for the original file. Always
+  /// named with a bitrate: the server would otherwise pick Opus.
+  String? get streamFormat {
+    if (streamBitRate == null) return null;
+    return _format == TranscodeFormat.original ? TranscodeFormat.mp3 : _format;
+  }
+
   bool get enabled => _enabled;
   bool get smartEnabled => _smartEnabled;
   ConnectionType get currentConnectionType => _currentConnectionType;
 
+  /// Completes once the saved settings and the network are known. Before
+  /// that, a song would stream in its original quality, even on mobile data.
+  late final Future<void> ready;
+
   TranscodingService() {
-    _loadSettings();
+    ready = _loadSettings().catchError((Object e) {
+      debugPrint('[Transcoding] settings not loaded: $e');
+    });
   }
 
   Future<void> _loadSettings() async {
@@ -91,6 +114,7 @@ class TranscodingService extends ChangeNotifier {
     _mobileBitrate =
         prefs.getInt(_mobileBitrateKey) ?? TranscodeBitrate.kbps192;
     _format = prefs.getString(_formatKey) ?? TranscodeFormat.mp3;
+    if (_format == TranscodeFormat.opus) _format = TranscodeFormat.mp3;
     _enabled = prefs.getBool(_enabledKey) ?? false;
     _smartEnabled = prefs.getBool(_smartEnabledKey) ?? false;
     final connectionIndex = prefs.getInt(_connectionTypeKey) ?? 0;

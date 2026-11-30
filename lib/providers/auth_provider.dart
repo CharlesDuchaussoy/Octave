@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
@@ -24,7 +26,11 @@ class AuthProvider extends ChangeNotifier {
   bool _hasOfflineContent = false;
 
   AuthProvider(this._subsonicService, this._storageService) {
-    _loadSavedConfig();
+    final configured = Completer<void>();
+    _subsonicService.startup = configured.future;
+    _loadSavedConfig(configured.complete).whenComplete(() {
+      if (!configured.isCompleted) configured.complete();
+    });
   }
 
   AuthState get state => _state;
@@ -34,7 +40,7 @@ class AuthProvider extends ChangeNotifier {
   bool get hasOfflineContent => _hasOfflineContent;
   bool get isLocalOnlyMode => _config?.serverType == 'local';
 
-  Future<void> _loadSavedConfig() async {
+  Future<void> _loadSavedConfig(void Function() onConfigured) async {
     final config = await _storageService.getServerConfig();
     if (config != null && config.isValid) {
       _config = config;
@@ -47,6 +53,7 @@ class AuthProvider extends ChangeNotifier {
       }
 
       await _subsonicService.configure(config);
+      onConfigured();
       await _verifyConnection();
     } else {
       _state = AuthState.unauthenticated;

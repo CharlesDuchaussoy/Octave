@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:musly/models/song.dart';
 import 'package:musly/providers/player_provider.dart';
@@ -34,6 +36,36 @@ void main() {
 
     tearDown(() {
       playerProvider.dispose();
+    });
+
+    test('play during startup waits for the queue and the server', () async {
+      SharedPreferences.setMockInitialValues({
+        'persistent_queue': '[{"id":"a","title":"A"},{"id":"b","title":"B"}]',
+        'persistent_queue_index': 1,
+        'persistent_queue_song_id': 'b',
+      });
+      final server = _RecordingSubsonic();
+      final configured = Completer<void>();
+      server.startup = configured.future;
+      final player = PlayerProvider(
+        server,
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        MuslyAudioHandler(),
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(player.dispose);
+
+      unawaited(player.play());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(player.currentSong?.id, 'b');
+      expect(server.streamed, isEmpty);
+
+      configured.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(server.streamed, ['a', 'b']);
     });
 
     test('should initialize with empty queue', () {
@@ -150,4 +182,15 @@ void main() {
       player.dispose();
     });
   });
+}
+
+class _RecordingSubsonic extends SubsonicService {
+  final streamed = <String>[];
+
+  @override
+  String getStreamUrl(String songId, {int? maxBitRate, String? format}) {
+    streamed.add(songId);
+    // Tests have no audio plugin to load an address with.
+    throw Exception('no audio plugin');
+  }
 }

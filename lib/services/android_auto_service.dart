@@ -435,7 +435,7 @@ class AndroidAutoService {
       songs = songs.where((s) => ids.contains(s.id)).toList();
     }
 
-    return songs.take(_maxItemsPerCategory).map(_songToMediaItem).toList();
+    return _songListItems(songs.take(_maxItemsPerCategory).toList());
   }
 
   Future<List<MediaItem>> _buildFavoritesItems() async {
@@ -453,7 +453,7 @@ class AndroidAutoService {
         ),
       ];
     }
-    return starred.take(_maxItemsPerCategory).map(_songToMediaItem).toList();
+    return _songListItems(starred.take(_maxItemsPerCategory).toList());
   }
 
   Future<List<MediaItem>> _buildAlbumItems() async {
@@ -566,6 +566,7 @@ class AndroidAutoService {
     }
 
     final downloaded = lib.cachedAllSongs.where((s) => ids.contains(s.id)).toList();
+    _songListItems(downloaded.take(_maxItemsPerCategory).toList());
     return downloaded.take(_maxItemsPerCategory).map((song) {
       final localCover = _offlineService.getLocalCoverArtPath(song.id);
       final artUri = localCover != null && File(localCover).existsSync()
@@ -614,10 +615,10 @@ class AndroidAutoService {
         final songs = lib.cachedAllSongs
             .where((s) => s.albumId == albumId && ids.contains(s.id))
             .toList();
-        if (songs.isNotEmpty) return songs.map(_songToMediaItem).toList();
+        if (songs.isNotEmpty) return _songListItems(songs);
       }
       final songs = await lib.getAlbumSongs(albumId);
-      return songs.map(_songToMediaItem).toList();
+      return _songListItems(songs);
     } catch (e) {
       debugPrint('[AndroidAutoService] _buildAlbumSongItems($albumId) error: $e');
       return const [];
@@ -663,12 +664,11 @@ class AndroidAutoService {
         );
         if (cached.songs != null && cached.songs!.isNotEmpty) {
           final offline = cached.songs!.where((s) => ids.contains(s.id)).toList();
-          if (offline.isNotEmpty) return offline.map(_songToMediaItem).toList();
+          if (offline.isNotEmpty) return _songListItems(offline);
         }
       }
       final playlist = await lib.getPlaylist(playlistId);
-      final songs = playlist.songs ?? [];
-      return songs.map(_songToMediaItem).toList();
+      return _songListItems(playlist.songs ?? []);
     } catch (e) {
       debugPrint('[AndroidAutoService] _buildPlaylistSongItems($playlistId) error: $e');
       return const [];
@@ -685,10 +685,10 @@ class AndroidAutoService {
             .where((s) => ids.contains(s.id) && s.genre?.toLowerCase() == genre.toLowerCase())
             .take(_maxItemsPerCategory)
             .toList();
-        return songs.map(_songToMediaItem).toList();
+        return _songListItems(songs);
       }
       final songs = await lib.getSongsByGenre(genre);
-      return songs.take(_maxItemsPerCategory).map(_songToMediaItem).toList();
+      return _songListItems(songs.take(_maxItemsPerCategory).toList());
     } catch (e) {
       debugPrint('[AndroidAutoService] _buildGenreSongItems($genre) error: $e');
       return const [];
@@ -703,14 +703,29 @@ class AndroidAutoService {
     final queueIdx = player.queue.indexWhere((s) => s.id == songId);
     if (queueIdx != -1) {
       await player.skipToIndex(queueIdx);
+      // Moving in a paused queue does not start it.
+      if (!player.isPlaying) await player.play();
       return;
     }
 
+    final list = _songLists[songId];
+    if (list != null) {
+      final idx = list.indexWhere((s) => s.id == songId);
+      if (idx != -1) {
+        await player.playSong(list[idx], playlist: list, startIndex: idx);
+        return;
+      }
+    }
+
     if (lib != null) {
+      if (lib.cachedAllSongs.isEmpty) await _ensureLibraryReady();
       final allSongs = lib.cachedAllSongs;
       final idx = allSongs.indexWhere((s) => s.id == songId);
       if (idx != -1) {
-        await player.playSong(allSongs[idx], playlist: allSongs, startIndex: idx);
+        // Not the whole library: every song of the queue is prepared before
+        // the first one plays.
+        final next = allSongs.skip(idx).take(_libraryQueueSize).toList();
+        await player.playSong(next.first, playlist: next, startIndex: 0);
         return;
       }
     }
@@ -720,7 +735,7 @@ class AndroidAutoService {
       if (song == null && lib != null) {
         final result = await lib.search(songId);
         if (result.songs.isNotEmpty) {
-          song = result.songs.firstWhere((s) => s.id == songId, orElse: () => result.songs.first);
+          song = result.songs.where((s) => s.id == songId).firstOrNull;
         }
       }
 
@@ -783,6 +798,19 @@ class AndroidAutoService {
   }
 
   final Map<String, Song> _songCache = {};
+
+  static const _libraryQueueSize = 100;
+
+  /// The list each song was last shown in, to queue it when it is tapped.
+  final Map<String, List<Song>> _songLists = {};
+
+  List<MediaItem> _songListItems(List<Song> songs) {
+    if (_songLists.length > 2000) _songLists.clear();
+    for (final song in songs) {
+      _songLists[song.id] = songs;
+    }
+    return songs.map(_songToMediaItem).toList();
+  }
 
   MediaItem _songToMediaItem(Song song) {
     if (_songCache.length > 2000) _songCache.clear();

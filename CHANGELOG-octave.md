@@ -2,7 +2,17 @@
 
 Ce fichier liste les modifications d'Octave par rapport à [Musly](https://github.com/dddevid/Musly). Le journal de Musly lui-même est dans [CHANGELOG.md](CHANGELOG.md).
 
-## 1.0.0 — en préparation
+## 1.0.1 — en préparation
+
+### Android Auto et lecture
+
+- Un titre converti par le serveur démarre sans être d'abord téléchargé en entier, ce qui pouvait prendre plusieurs minutes en voiture. La conversion se fait en MP3 ; le format Opus, en cause, n'est plus proposé et un choix Opus déjà enregistré passe en MP3.
+- La qualité « Originale » envoie bien le fichier d'origine : il était quand même converti.
+- Quand la voiture ouvre Octave, l'appui sur Lecture attend que l'app soit prête au lieu de se perdre, et le menu n'arrive plus vide.
+- La reprise charge le titre directement au bon endroit.
+- Toucher un titre de la file en pause le lance, toucher un titre d'un album ou d'une playlist met cette liste dans la file et non toute la bibliothèque, et un titre introuvable ne reste plus en chargement.
+
+## 1.0.0 — 29 octobre 2026
 
 Basée sur Musly 2.0.3 (`master` au commit `b199276`, 18 octobre 2026).
 

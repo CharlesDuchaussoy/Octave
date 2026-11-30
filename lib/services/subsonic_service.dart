@@ -96,6 +96,10 @@ class SubsonicService {
     );
   }
 
+  /// Completes once the saved server, if any, is set up. Playback started
+  /// by the car can come before that.
+  Future<void> startup = Future.value();
+
   String? _activeBaseUrl;
   String get activeBaseUrl => _activeBaseUrl ?? _config?.normalizedUrl ?? '';
 

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:musly/services/android_auto_service.dart';
 import 'package:musly/services/audio_handler.dart';
 import 'package:audio_service/audio_service.dart';
 
@@ -85,4 +86,51 @@ void main() {
     expect(handler.mediaItem.value?.id, 'song-1');
     expect(handler.mediaItem.value?.title, 'Track');
   });
+
+  group('started by the car, before the app is ready', () {
+    late MuslyAudioHandler cold;
+    setUp(() => cold = MuslyAudioHandler(waitForApp: true));
+    tearDown(() => cold.cancelLocalStateMirror());
+
+    test('play waits for the player instead of being lost', () async {
+      var played = 0;
+      final pending = cold.play();
+      await Future<void>.delayed(Duration.zero);
+      expect(cold.player.playing, isFalse);
+
+      cold.onPlay = () async => played++;
+      cold.setAutoService(_FakeAutoService());
+      await pending;
+
+      expect(played, 1);
+    });
+
+    test('the menu waits instead of being empty', () async {
+      final pending = cold.getChildren(AudioService.browsableRootId);
+      await Future<void>.delayed(Duration.zero);
+
+      cold.setAutoService(_FakeAutoService());
+
+      expect((await pending).single.id, 'item');
+    });
+  });
+
+  test('a song that cannot start does not stay loading', () async {
+    handler.setAutoService(_FakeAutoService());
+
+    await handler.playFromMediaId('auto_song_missing');
+
+    expect(handler.playbackState.value.processingState,
+        AudioProcessingState.idle);
+  });
+}
+
+class _FakeAutoService extends Fake implements AndroidAutoService {
+  @override
+  Future<List<MediaItem>> getChildren(String parentId,
+          [Map<String, dynamic>? options]) async =>
+      const [MediaItem(id: 'item', title: 'Item')];
+
+  @override
+  Future<void> playFromMediaId(String mediaId) async {}
 }
