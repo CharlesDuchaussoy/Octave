@@ -192,6 +192,16 @@ void main() {
     });
   });
 
+  testWidgets('the media keys of Windows are connected', (tester) async {
+    final logged = <String>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => logged.add(message ?? '');
+    await WindowsSystemService().initialize();
+    debugPrint = print;
+    debugPrint('[player] media keys: $logged');
+    expect(logged.join(), contains('WindowsSystemService initialized'));
+  });
+
   testWidgets('the app plays, counts and goes on', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final player = PlayerProvider(
