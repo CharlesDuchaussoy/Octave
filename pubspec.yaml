@@ -57,6 +57,9 @@ dependencies:
   sqflite: ^2.3.0
   wakelock_plus: ^1.4.0
   flutter_secure_storage: ^10.3.1
+  media_kit_libs_windows_audio: ^1.0.9
+  sqflite_common_ffi: 2.3.7+1
+  sqlite3: ^2.9.4
 dependency_overrides:
   ffi: ^2.1.4
 dev_dependencies:

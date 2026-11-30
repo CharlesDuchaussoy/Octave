@@ -8,6 +8,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_secure_storage_windows
   just_audio_windows
   local_notifier
+  media_kit_libs_windows_audio
   permission_handler_windows
   screen_retriever
   url_launcher_windows
