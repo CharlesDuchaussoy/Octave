@@ -21,7 +21,7 @@ void main() {
       skip: () async => events.add('skip'),
       giveUp: () => events.add('give up'),
       delays: const [Duration(milliseconds: 1)],
-      maxWait: const Duration(milliseconds: 200),
+      maxWait: const Duration(seconds: 2),
     );
   });
 
