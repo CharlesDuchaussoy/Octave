@@ -2,7 +2,7 @@
 // ConcatenatingAudioSource, streamed over HTTP like Navidrome does.
 //
 // flutter test integration_test/windows_playback_test.dart -d windows
-//   --dart-define=BACKEND=media_kit|windows --dart-define=SONGS=<folder>
+//   --dart-define=SONGS=<folder with song.mp3 and song.flac>
 import 'dart:async';
 import 'dart:io';
 
@@ -11,9 +11,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:musly/models/models.dart';
+import 'package:musly/providers/providers.dart';
+import 'package:musly/services/audio_handler.dart';
+import 'package:musly/services/services.dart';
+import 'package:musly/services/transcoding_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-const _backend = String.fromEnvironment('BACKEND', defaultValue: 'media_kit');
 const _songs = String.fromEnvironment('SONGS');
+
+class _LocalServer extends SubsonicService {
+  _LocalServer(this.port);
+
+  final int port;
+
+  @override
+  String getStreamUrl(String songId, {int? maxBitRate, String? format}) =>
+      'http://127.0.0.1:$port/live/$songId';
+
+  @override
+  Future<void> scrobble(String id, {bool submission = true}) async {}
+}
 
 /// Serves the songs. `/file/` is an original file, with ranges. `/live/` is a
 /// conversion in progress: 200 with the whole song, and an estimated length.
@@ -74,7 +92,7 @@ void main() {
   late HttpServer server;
 
   setUpAll(() async {
-    if (_backend == 'media_kit') JustAudioMediaKit.ensureInitialized();
+    JustAudioMediaKit.ensureInitialized();
     server = await _serve();
   });
   tearDownAll(() => server.close(force: true));
@@ -98,12 +116,12 @@ void main() {
     final indexes = <int?>[];
     final subs = [
       player.playerStateStream.listen((s) => debugPrint(
-          '[$_backend] ${clock.elapsedMilliseconds} ms '
+          '[player] ${clock.elapsedMilliseconds} ms '
           '${s.processingState.name} playing=${s.playing}')),
       player.currentIndexStream.listen(indexes.add),
       player.playbackEventStream.listen((_) {}, onError: (Object e) {
         errors.add(e);
-        debugPrint('[$_backend] ${clock.elapsedMilliseconds} ms error $e');
+        debugPrint('[player] ${clock.elapsedMilliseconds} ms error $e');
       }),
     ];
     try {
@@ -114,10 +132,10 @@ void main() {
             initialPosition: initialPosition,
           )
           .timeout(const Duration(seconds: 20));
-      debugPrint('[$_backend] loaded in ${clock.elapsedMilliseconds} ms');
+      debugPrint('[player] loaded in ${clock.elapsedMilliseconds} ms');
       unawaited(player.play());
       await Future<void>.delayed(listen);
-      debugPrint('[$_backend] position=${player.position} '
+      debugPrint('[player] position=${player.position} '
           'duration=${player.duration} index=${player.currentIndex} '
           'indexes=$indexes errors=$errors');
       expect(errors, isEmpty);
@@ -172,5 +190,58 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 3));
       expect(player.position, greaterThan(paused + const Duration(seconds: 1)));
     });
+  });
+
+  testWidgets('the app plays, counts and goes on', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final player = PlayerProvider(
+      _LocalServer(server.port),
+      StorageService(),
+      CastService(),
+      UpnpService(),
+      MuslyAudioHandler(),
+      JukeboxService(),
+      TranscodingService(),
+    );
+    final songs = [
+      // The server says 63 s, the player guesses 60 s.
+      Song(id: 'song.mp3', title: 'First', duration: 63),
+      Song(id: 'song.flac', title: 'Second', duration: 60),
+    ];
+    await player.playSong(songs.first, playlist: songs);
+    for (var second = 1; second <= 5; second++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      debugPrint('[player] after $second s: ${player.position} of '
+          '${player.duration} playing=${player.isPlaying}');
+      expect((player.position - Duration(seconds: second)).inMilliseconds.abs(),
+          lessThan(1200));
+      expect(player.duration, const Duration(seconds: 63));
+    }
+    await player.seek(const Duration(seconds: 30));
+    await Future<void>.delayed(const Duration(seconds: 2));
+    debugPrint('[player] after seek: ${player.position}');
+    expect(player.position.inSeconds, inInclusiveRange(30, 33));
+
+    await player.skipNext();
+    await Future<void>.delayed(const Duration(seconds: 3));
+    debugPrint('[player] next: ${player.currentSong?.title} '
+        '${player.position} of ${player.duration}');
+    expect(player.currentSong?.id, 'song.flac');
+    expect(player.isPlaying, isTrue);
+    expect(player.position.inSeconds, inInclusiveRange(1, 4));
+    expect(player.duration.inSeconds, 60);
+    await player.stop();
+  });
+
+  testWidgets('the library is saved', (tester) async {
+    final database = LibraryDatabaseService();
+    await database.insertSongsBatch([
+      Song(id: 'windows-probe', title: 'Saved', duration: 12),
+    ]);
+    final saved = await LibraryDatabaseService().getAllSongs();
+    debugPrint('[database] ${saved.length} songs');
+    expect(saved.map((s) => s.id), contains('windows-probe'));
+    await (await database.database)
+        .delete('songs', where: 'id = ?', whereArgs: ['windows-probe']);
   });
 }

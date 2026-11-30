@@ -1,4 +1,4 @@
-# Temporary: plays songs on a Windows machine, with both audio backends.
+# Temporary: plays songs and starts the app on a Windows machine.
 name: Windows probe
 
 on:
@@ -17,13 +17,9 @@ env:
 
 jobs:
   probe:
-    name: Play on Windows (${{ matrix.backend }})
+    name: Play on Windows
     runs-on: windows-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        backend: [windows, media_kit]
     steps:
       - uses: actions/checkout@v4
 
@@ -52,10 +48,32 @@ jobs:
         shell: pwsh
         run: |
           flutter test integration_test/windows_playback_test.dart -d windows `
-            --dart-define=BACKEND=${{ matrix.backend }} `
             --dart-define=SONGS=C:/songs `
             --reporter expanded 2>&1 | Tee-Object -FilePath play.log
           exit $LASTEXITCODE
+
+      - name: Build, install and start the release
+        if: always()
+        shell: pwsh
+        run: |
+          flutter build windows --release
+          if ($LASTEXITCODE -ne 0) { throw 'build failed' }
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { choco install nsis -y --no-progress }
+          & $makensis "/DOCTAVE_VERSION=0.0.1" installer.nsi | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'makensis failed' }
+          Start-Process .\octave-setup.exe -ArgumentList '/S' -Wait
+          $app = "C:\Program Files\Octave"
+          $dlls = (Get-ChildItem $app -Filter *.dll).Name -join ' '
+          Add-Content play.log "[release] $dlls"
+          foreach ($dll in 'libmpv-2.dll', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            if (-not (Test-Path "$app\$dll")) { Add-Content play.log "[release] missing $dll" }
+          }
+          $process = Start-Process "$app\octave.exe" -PassThru
+          Start-Sleep 25
+          $process.Refresh()
+          Add-Content play.log "[release] exited=$($process.HasExited) window=$($process.MainWindowTitle) responding=$($process.Responding)"
+          if ($process.HasExited) { throw 'the app stopped' }
 
       # The logs need an account to be read; the annotations do not.
       - name: Publish the results
@@ -63,7 +81,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path play.log)) { exit 0 }
-          $lines = Get-Content play.log | Where-Object { $_ -match '\[(windows|media_kit|server)\]|^\d\d:\d\d|Error|Exception|error|Expected|Actual|failed' }
+          $lines = Get-Content play.log | Where-Object { $_ -match '\[(player|database|server|release)\]|^\d\d:\d\d|Error|Exception|error|Expected|Actual|failed' }
           $lines = @($lines | Select-Object -Last 225)
           for ($i = 0; $i -lt $lines.Count; $i += 25) {
             $part = $lines[$i..([Math]::Min($i + 24, $lines.Count - 1))] -join '%0A'
