@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:musly/models/song.dart';
 import 'package:musly/providers/player_provider.dart';
@@ -58,14 +60,91 @@ void main() {
       );
       addTearDown(player.dispose);
 
-      unawaited(player.play());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(player.currentSong?.id, 'b');
+      final played = player.play();
+      await until(() => player.currentSong?.id == 'b');
       expect(server.streamed, isEmpty);
 
       configured.complete();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await until(() => server.streamed.length == 2);
       expect(server.streamed, ['a', 'b']);
+      await played;
+    });
+
+    test('a stream that fails is loaded again where it stopped', () async {
+      SharedPreferences.setMockInitialValues({
+        'persistent_queue': '[{"id":"a","title":"A"},{"id":"b","title":"B"}]',
+        'persistent_queue_index': 1,
+        'persistent_queue_song_id': 'b',
+        'persistent_queue_position_ms': 90000,
+      });
+      final audio = _FakeAudioPlugin()..failures = 1;
+      audio.install();
+      final handler = MuslyAudioHandler();
+      final player = PlayerProvider(
+        _ReachableSubsonic(),
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        handler,
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(() async {
+        // just_audio does not support dispose during its stop.
+        await player.stop();
+        player.dispose();
+      });
+      await until(() => player.currentSong != null);
+
+      await player.play();
+      expect(audio.loads.length, 1);
+      expect(player.isPlaying, isTrue);
+      expect(handler.playbackState.value.processingState,
+          AudioProcessingState.buffering,
+          reason: 'an idle state would end the media service');
+
+      await until(() => audio.plays == 1);
+      expect(audio.loads.length, 2);
+      expect(audio.loads.last['initialIndex'], 1);
+      expect(audio.loads.last['initialPosition'], 90000000);
+      expect(player.isPlaying, isTrue);
+      expect(player.isLoading, isFalse);
+      expect(player.currentSong?.id, 'b');
+    });
+
+    test('a pause ends the attempts to bring a stream back', () async {
+      SharedPreferences.setMockInitialValues({
+        'persistent_queue': '[{"id":"a","title":"A"}]',
+        'persistent_queue_index': 0,
+        'persistent_queue_song_id': 'a',
+      });
+      final audio = _FakeAudioPlugin()..failures = 1;
+      audio.install();
+      final player = PlayerProvider(
+        _ReachableSubsonic(),
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        MuslyAudioHandler(),
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(() async {
+        // just_audio does not support dispose during its stop.
+        await player.stop();
+        player.dispose();
+      });
+      await until(() => player.currentSong != null);
+
+      await player.play();
+      await player.pause();
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      expect(audio.loads.length, 1);
+      expect(player.isPlaying, isFalse);
+
+      unawaited(player.play());
+      await until(() => audio.plays == 1);
+      expect(audio.loads.length, 2, reason: 'Play loads the song again');
     });
 
     test('should initialize with empty queue', () {
@@ -182,6 +261,79 @@ void main() {
       player.dispose();
     });
   });
+}
+
+/// Waits for [condition], for a few seconds at most.
+Future<void> until(bool Function() condition) async {
+  final waited = Stopwatch()..start();
+  while (!condition() && waited.elapsed < const Duration(seconds: 5)) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  expect(condition(), isTrue, reason: 'waited in vain');
+}
+
+class _ReachableSubsonic extends SubsonicService {
+  @override
+  String getStreamUrl(String songId, {int? maxBitRate, String? format}) =>
+      'http://localhost/$songId';
+
+  @override
+  Future<PingResult> pingWithError() async => PingResult(success: true);
+}
+
+/// Answers as the Android audio plugin, failing its first [failures] loads.
+class _FakeAudioPlugin {
+  int failures = 0;
+  final loads = <Map<dynamic, dynamic>>[];
+  int plays = 0;
+
+  TestDefaultBinaryMessenger get _messenger =>
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  void _handle(String name, Future<Object?> Function(MethodCall) handler) {
+    _messenger.setMockMethodCallHandler(MethodChannel(name), handler);
+  }
+
+  void install() {
+    _handle('com.ryanheise.audio_session', (_) async => null);
+    _handle('com.ryanheise.android_audio_manager', (call) async => true);
+    _handle('com.ryanheise.just_audio.methods', (call) async {
+      if (call.method == 'init') {
+        final id = (call.arguments as Map)['id'] as String;
+        for (final events in ['events', 'data']) {
+          _handle('com.ryanheise.just_audio.$events.$id', (_) async => null);
+        }
+        _handle('com.ryanheise.just_audio.methods.$id', (call) async {
+          if (call.method == 'load') {
+            loads.add(call.arguments as Map);
+            if (loads.length <= failures) {
+              throw PlatformException(code: '0', message: 'Source error');
+            }
+            unawaited(Future(() => _ready(id, call.arguments as Map)));
+            return {'duration': 200000000};
+          }
+          if (call.method == 'play') plays++;
+          return <dynamic, dynamic>{};
+        });
+      }
+      return <dynamic, dynamic>{};
+    });
+  }
+
+  /// Tells the app that the song is loaded.
+  Future<void> _ready(String id, Map<dynamic, dynamic> load) =>
+      _messenger.handlePlatformMessage(
+        'com.ryanheise.just_audio.events.$id',
+        const StandardMethodCodec().encodeSuccessEnvelope({
+          'processingState': 3,
+          'updateTime': DateTime.now().millisecondsSinceEpoch,
+          'updatePosition': load['initialPosition'] ?? 0,
+          'bufferedPosition': 0,
+          'duration': 200000000,
+          'currentIndex': load['initialIndex'],
+        }),
+        (_) {},
+      );
 }
 
 class _RecordingSubsonic extends SubsonicService {

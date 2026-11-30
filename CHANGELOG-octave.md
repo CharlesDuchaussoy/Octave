@@ -11,6 +11,12 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 - Quand la voiture ouvre Octave, l'appui sur Lecture attend que l'app soit prête au lieu de se perdre, et le menu n'arrive plus vide.
 - La reprise charge le titre directement au bon endroit.
 - Toucher un titre de la file en pause le lance, toucher un titre d'un album ou d'une playlist met cette liste dans la file et non toute la bibliothèque, et un titre introuvable ne reste plus en chargement.
+- Quand le réseau se coupe (tunnel, zone blanche), Octave attend et reprend le même titre au même endroit, pendant 10 minutes au plus, au lieu de passer les titres suivants puis de s'arrêter.
+- Lecture avec une file vide lance des titres au hasard.
+- Le menu de la voiture s'affiche avec la bibliothèque du téléphone sans attendre le serveur, et une longue file s'affiche autour du titre en cours.
+- « Aléatoire » prépare 100 titres au lieu de toute la bibliothèque.
+- Les nombres de titres et d'albums du menu de la voiture sont en français (certains étaient en italien).
+- Le journal joint à un signalement donne le délai entre Lecture et le premier son.
 
 ## 1.0.0 — 29 octobre 2026
 

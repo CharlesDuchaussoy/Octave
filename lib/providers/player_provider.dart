@@ -34,6 +34,7 @@ import '../providers/library_provider.dart';
 
 import '../services/android_auto_service.dart';
 import '../octave/cast/cast_queue.dart';
+import '../octave/playback/playback_recovery.dart';
 import '../octave/server/playback_reporter.dart';
 import '../octave/server/queue_handoff.dart';
 import '../octave/cast/cast_stream.dart';
@@ -453,7 +454,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       }
       return;
     }
-    final shuffled = List<Song>.from(songs)..shuffle();
+    // A few hours of music: every song of the queue is prepared before the
+    // first one plays, so the whole library would delay it.
+    final shuffled = (List<Song>.from(songs)..shuffle()).take(100).toList();
     await playSong(shuffled.first, playlist: shuffled, startIndex: 0);
   }
 
@@ -669,6 +672,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   final _positionController = StreamController<Duration>.broadcast();
   Stream<Duration> get positionStream => _positionController.stream;
 
+  StreamSubscription<PlaybackEvent>? _errorSub;
   StreamSubscription<PlayerState>? _playerStateSub;
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<Duration?>? _durationSub;
@@ -950,9 +954,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       notifyListeners();
     });
 
+    _errorSub = _audioPlayer.playbackEventStream.listen(
+      (_) {},
+      onError: (Object e) => _recoverFrom(e),
+    );
+
     _playerStateSub = _audioPlayer.playerStateStream.listen(
       (state) {
-        if (_isRenderingRemotely) return;
+        if (_isRenderingRemotely || _needsReload) return;
 
         final wasPlaying = _isPlaying;
         _isPlaying = state.playing;
@@ -1025,12 +1034,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     Duration? lastSystemUpdate;
     _positionSub = _audioPlayer.positionStream.listen(
       (position) {
-        if (_isRenderingRemotely) return;
+        if (_isRenderingRemotely || _needsReload) return;
         // An empty player reports 0: keep the position restored at start
         // until its song is loaded.
         if (_audioPlayer.audioSource == null) return;
 
         _position = position;
+        _recovery.progressed(_currentSong?.id ?? '', position);
         _positionController.add(position);
         _checkAndPreloadNextSong(position);
         _checkCrossfade(position);
@@ -1049,7 +1059,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
     _durationSub = _audioPlayer.durationStream.listen(
       (duration) {
-        if (_isRenderingRemotely) return;
+        if (_isRenderingRemotely || _needsReload) return;
 
         _duration = duration ?? Duration.zero;
         notifyListeners();
@@ -1065,6 +1075,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         if (index != null &&
             index != _currentIndex &&
             !_isRenderingRemotely &&
+            !_needsReload &&
             _concatenatingSource != null) {
           if (index >= 0 && index < _queue.length) {
             _applyReplayGain(_queue[index]).catchError((_) {});
@@ -1080,12 +1091,121 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     );
   }
 
+  /// The stream of the current song failed: it must be loaded again, and
+  /// what the player reports meanwhile is not about this song.
+  bool _needsReload = false;
+
+  late final PlaybackRecovery _recovery = PlaybackRecovery(
+    serverReachable: () async => (await _subsonicService
+            .pingWithError()
+            .timeout(const Duration(seconds: 8),
+                onTimeout: () => PingResult(success: false)))
+        .success,
+    reload: _reloadAfterError,
+    skip: () async {
+      if (_currentIndex < _queue.length - 1) {
+        await _seekToIndex(_currentIndex + 1);
+      } else {
+        _endRecovery();
+      }
+    },
+    giveUp: _endRecovery,
+  );
+
+  /// Starts to bring the current song back if [error] is about its stream.
+  /// Returns false when there is nothing to recover.
+  ///
+  /// [starting] is for a song that was asked for but could not load: the
+  /// player says it is paused while it loads.
+  bool _recoverFrom(Object error, {bool starting = false}) {
+    final song = _currentSong;
+    if (error is! PlayerException || song == null) return false;
+    if (_recovery.active) return true;
+    if (!(_isPlaying || starting) ||
+        _isPlayingRadio ||
+        _isRenderingRemotely ||
+        _jukeboxService.enabled ||
+        song.isLocal == true ||
+        _offlineService.isOfflineMode ||
+        _offlineService.getLocalPath(song.id) != null) {
+      return false;
+    }
+    debugPrint('[Player] stream failed at $_position, recovering: $error');
+    _needsReload = true;
+    _isPlaying = true;
+    _isLoading = true;
+    _audioHandler.setRecovering(true, position: _position);
+    // just_audio goes on with the next song by itself: keep it silent.
+    _audioPlayer.pause().catchError((_) {});
+    _recovery.start(song.id, _position).catchError((Object e) {
+      debugPrint('[Player] recovery failed: $e');
+      _endRecovery();
+    });
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> _reloadAfterError(bool Function() cancelled) async {
+    try {
+      await _buildAndSetConcatenatingSource(
+          initialIndex: _currentIndex, initialPosition: _position);
+    } catch (e) {
+      debugPrint('[Player] reload failed: $e');
+      return false;
+    }
+    if (cancelled()) return false;
+    if (_isRenderingRemotely) {
+      // A speaker took over meanwhile.
+      _cancelRecovery();
+      return false;
+    }
+    await _applyReplayGain(_currentSong);
+    await _ensureAudioFocus(_startPlayback);
+    _isPlaying = true;
+    _isLoading = false;
+    debugPrint('[Player] playing again after a stream failure');
+    notifyListeners();
+    _updateAndroidAuto();
+    return true;
+  }
+
+  /// Leaves the song paused where it stopped; Play loads it again.
+  void _endRecovery() {
+    _recovery.cancel();
+    _audioHandler.setRecovering(false);
+    _isPlaying = false;
+    _isLoading = false;
+    notifyListeners();
+    _updateAndroidAuto();
+  }
+
+  /// Ends a recovery in progress, for a new command.
+  void _cancelRecovery() {
+    if (_recovery.active) _isLoading = false;
+    _recovery.cancel();
+    _audioHandler.setRecovering(false);
+  }
+
+  Future<void> _seekToIndex(int index) async {
+    if (!_needsReload) {
+      await _audioPlayer.seek(Duration.zero, index: index);
+      return;
+    }
+    // The player lost its songs: move, then load again.
+    _cancelRecovery();
+    adoptTrackAt(index).catchError((Object e) {
+      debugPrint('[Player] adoptTrackAt error: $e');
+    });
+    await play();
+  }
+
   bool _wasPlayingBeforeInterruption = false;
   bool _isManuallyPaused = false;
 
   Future<void> _fadeOutAndPause() async {
     try {
       if (!_isPlaying) return;
+      _cancelRecovery();
       final currentVol =
           _audioPlayer.volume > 0 ? _audioPlayer.volume : _volume;
 
@@ -1108,6 +1228,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
   Future<void> _fadeInAndResume() async {
     if (_currentSong == null) return;
+    if (_needsReload) {
+      await play();
+      return;
+    }
     try {
       if (!kIsWeb) {
         final session = await AudioSession.instance;
@@ -1205,7 +1329,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         await play();
         return;
       } else if (_repeatMode == RepeatMode.all && _queue.isNotEmpty) {
-        await _audioPlayer.seek(Duration.zero, index: 0);
+        await _seekToIndex(0);
         await play();
         return;
       }
@@ -1375,6 +1499,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
     _isPlayingRadio = false;
     _currentRadioStation = null;
+    _cancelRecovery();
 
     if (_jukeboxService.enabled) {
       final targetPlaylist = (playlist ?? [song]).toList();
@@ -1413,6 +1538,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         }
 
         if (isSameQueue &&
+            !_needsReload &&
             _concatenatingSource != null &&
             !_isRenderingRemotely) {
           final targetIndex =
@@ -1422,7 +1548,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
             if (targetIndex >= 0 && targetIndex < _queue.length) {
               _applyReplayGain(_queue[targetIndex]).catchError((_) {});
             }
-            await _audioPlayer.seek(Duration.zero, index: targetIndex);
+            await _seekToIndex(targetIndex);
             return;
           } else if (targetIndex == _currentIndex && !_isPlaying) {
             await play();
@@ -1665,11 +1791,15 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       _updateAndroidAuto();
     } catch (e) {
       debugPrint('[Player] âœ— Error playing song "${song.title}": $e');
-      _isPlaying = false;
-      _position = Duration.zero;
+      // Without network, keep trying instead of stopping at once.
+      _position = initialPosition ?? Duration.zero;
+      if (!_recoverFrom(e, starting: true)) {
+        _isPlaying = false;
+        _position = Duration.zero;
+      }
       _updateAndroidAuto();
     } finally {
-      _isLoading = false;
+      _isLoading = _recovery.active;
       notifyListeners();
     }
   }
@@ -1682,6 +1812,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       return true;
     }
 
+    _cancelRecovery();
     _isLoading = true;
     notifyListeners();
 
@@ -1696,6 +1827,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       _queue = [];
       _currentIndex = -1;
       _isPlayingRadio = true;
+      _needsReload = false;
       _currentRadioStation = station;
       _position = Duration.zero;
       _duration = Duration.zero;
@@ -1768,6 +1900,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   Future<void> play() async {
     _isManuallyPaused = false;
     _wasPlayingBeforeInterruption = false;
+    _cancelRecovery();
 
     if (_jukeboxService.enabled) {
       _isPlaying = true;
@@ -1807,11 +1940,21 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       }
       // The car can ask to play while the app is still starting.
       if (_currentSong == null) await _queueRestored;
+      if (_currentSong == null && !_isPlayingRadio) {
+        // Nothing to resume: play something rather than nothing.
+        _isPlaying = false;
+        await _libraryProvider?.ensureSongs();
+        await shuffleLibrary();
+        notifyListeners();
+        return;
+      }
       if (_currentSong != null &&
-          (_audioPlayer.audioSource == null ||
+          (_needsReload ||
+              _audioPlayer.audioSource == null ||
               _audioPlayer.processingState == ProcessingState.idle ||
               _audioPlayer.processingState == ProcessingState.completed)) {
-        await _prepareCurrentSong();
+        await _prepareCurrentSong(recover: true);
+        if (_recovery.active) return;
       }
       await _ensureAudioFocus(() async {
         try {
@@ -1837,6 +1980,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   Future<void> pause() async {
     _isManuallyPaused = true;
     _wasPlayingBeforeInterruption = false;
+    _cancelRecovery();
 
     _isPlaying = false;
     notifyListeners();
@@ -1873,6 +2017,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   }
 
   Future<void> stop() async {
+    _cancelRecovery();
     if (_castService.isConnected) {
       await _castService.stop();
     } else if (_upnpService.isConnected) {
@@ -1994,7 +2139,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       notifyListeners();
       await _upnpService.seek(position);
       return;
-    } else {
+    } else if (!_needsReload) {
       await _audioPlayer.seek(position);
     }
   }
@@ -2039,16 +2184,16 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         do {
           next = Random().nextInt(_queue.length);
         } while (next == _currentIndex);
-        await _audioPlayer.seek(Duration.zero, index: next);
+        await _seekToIndex(next);
       } else if (_currentIndex < _queue.length - 1) {
-        await _audioPlayer.seek(Duration.zero, index: _currentIndex + 1);
+        await _seekToIndex(_currentIndex + 1);
       } else if (_isRadioQueue || _autoDjService.isEnabled) {
         await _checkAndRefillAutoQueue();
         if (_currentIndex < _queue.length - 1) {
-          await _audioPlayer.seek(Duration.zero, index: _currentIndex + 1);
+          await _seekToIndex(_currentIndex + 1);
         }
       } else if (_repeatMode == RepeatMode.all) {
-        await _audioPlayer.seek(Duration.zero, index: 0);
+        await _seekToIndex(0);
       }
       return;
     }
@@ -2129,14 +2274,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         final prevId = _shuffleHistory.removeLast();
         final prev = _queue.indexWhere((s) => s.id == prevId);
         if (prev != -1) {
-          await _audioPlayer.seek(Duration.zero, index: prev);
+          await _seekToIndex(prev);
           return;
         }
       }
       if (_currentIndex > 0) {
-        await _audioPlayer.seek(Duration.zero, index: _currentIndex - 1);
+        await _seekToIndex(_currentIndex - 1);
       } else if (_repeatMode == RepeatMode.all && _queue.isNotEmpty) {
-        await _audioPlayer.seek(Duration.zero, index: _queue.length - 1);
+        await _seekToIndex(_queue.length - 1);
       } else {
         await seek(Duration.zero);
       }
@@ -2165,7 +2310,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   Future<void> skipToIndex(int index) async {
     if (index >= 0 && index < _queue.length) {
       if (_concatenatingSource != null && !_isRenderingRemotely) {
-        await _audioPlayer.seek(Duration.zero, index: index);
+        await _seekToIndex(index);
       } else {
         await playSong(_queue[index], playlist: _queue, startIndex: index);
       }
@@ -2307,6 +2452,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   }
 
   void clearQueue() {
+    _cancelRecovery();
+    _needsReload = false;
     _queue.clear();
     _currentIndex = -1;
     _currentSong = null;
@@ -2320,6 +2467,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   }
 
   Future<void> resetForServerSwitch() async {
+    _cancelRecovery();
+    _needsReload = false;
     _stopFade();
     _sleepTimer?.cancel();
     _sleepTimer = null;
@@ -2476,9 +2625,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       initialPosition: initialPosition,
       preload: true,
     );
+    _needsReload = false;
+    _audioHandler.setRecovering(false);
   }
 
-  Future<void> _prepareCurrentSong() async {
+  Future<void> _prepareCurrentSong({bool recover = false}) async {
     if (_currentSong == null) return;
 
     if (_jukeboxService.enabled) return;
@@ -2522,6 +2673,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       }
     } catch (e) {
       debugPrint('Error preparing current song after restore: $e');
+      if (recover) _recoverFrom(e, starting: true);
     }
   }
 
@@ -2842,6 +2994,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       _windowsService.dispose();
     } catch (_) {}
 
+    _recovery.cancel();
+    _errorSub?.cancel();
     _playerStateSub?.cancel();
     _positionSub?.cancel();
     _durationSub?.cancel();
