@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-probe
+  cancel-in-progress: true
+
 env:
   FLUTTER_VERSION: '3.47.7'
 
@@ -46,8 +50,22 @@ jobs:
 
       - name: Play
         shell: pwsh
-        run: >-
-          flutter test integration_test/windows_playback_test.dart -d windows
-          --dart-define=BACKEND=${{ matrix.backend }}
-          --dart-define=SONGS=C:/songs
-          --reporter expanded
+        run: |
+          flutter test integration_test/windows_playback_test.dart -d windows `
+            --dart-define=BACKEND=${{ matrix.backend }} `
+            --dart-define=SONGS=C:/songs `
+            --reporter expanded 2>&1 | Tee-Object -FilePath play.log
+          exit $LASTEXITCODE
+
+      # The logs need an account to be read; the annotations do not.
+      - name: Publish the results
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path play.log)) { exit 0 }
+          $lines = Get-Content play.log | Where-Object { $_ -match '\[(windows|media_kit|server)\]|^\d\d:\d\d|Error|Exception|error|Expected|Actual|failed' }
+          $lines = @($lines | Select-Object -Last 225)
+          for ($i = 0; $i -lt $lines.Count; $i += 25) {
+            $part = $lines[$i..([Math]::Min($i + 24, $lines.Count - 1))] -join '%0A'
+            Write-Host "::notice title=results $i::$part"
+          }
