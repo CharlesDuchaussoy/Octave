@@ -38,6 +38,7 @@ abstract class AndroidAutoLibraryDelegate {
   bool get hasRadioStations;
 
   Future<void> initialize();
+  Future<void> get cacheLoaded;
   Future<List<Song>> getAlbumSongs(String albumId);
   Future<List<Album>> getArtistAlbums(String artistId);
   Future<Playlist> getPlaylist(String playlistId);
@@ -98,7 +99,11 @@ class AndroidAutoService {
   }
 
   AppLocalizations get _l10n {
-    return lookupAppLocalizations(ui.PlatformDispatcher.instance.locale);
+    final locale = ui.PlatformDispatcher.instance.locale;
+    // An unknown language would otherwise leave the menu empty.
+    return lookupAppLocalizations(AppLocalizations.delegate.isSupported(locale)
+        ? locale
+        : const ui.Locale('en'));
   }
 
 
@@ -263,6 +268,20 @@ class AndroidAutoService {
     }
   }
 
+  String? _switchingTo;
+
+  Future<void> _switchServer(String id, ServerConfig config) async {
+    if (_switchingTo == id) return;
+    _switchingTo = id;
+    try {
+      await _authProvider!.switchProfile(config);
+    } catch (e) {
+      debugPrint('[AndroidAutoService] server switch failed: $e');
+    } finally {
+      _switchingTo = null;
+    }
+  }
+
   Future<List<MediaItem>> _buildRootItems() async {
     final player = _playerDelegate;
     final settings = AndroidAutoSettingsService();
@@ -281,7 +300,8 @@ class AndroidAutoService {
             final targetConfig = profiles.where((p) => '${p.serverFamily}_${p.serverUrl}_${p.username}' == desiredServerId).firstOrNull;
             
             if (targetConfig != null) {
-              await _authProvider!.switchProfile(targetConfig);
+              // The menu does not wait for the other server to answer.
+              unawaited(_switchServer(desiredServerId, targetConfig));
             }
           }
         }
@@ -522,7 +542,7 @@ class AndroidAutoService {
     return genres.take(_maxItemsPerCategory).map((g) => _browsableItem(
       id: '$_prefixGenre${Uri.encodeComponent(g.value)}',
       title: g.value,
-      displaySubtitle: '${g.songCount} brani',
+      displaySubtitle: _l10n.songsCount(g.songCount),
       iconUri: _androidResourceUri('ic_auto_genres'),
     )).toList();
   }
@@ -589,7 +609,14 @@ class AndroidAutoService {
     if (player == null || player.queue.isEmpty) return const [];
 
     final lib = _libraryDelegate;
-    return player.queue.asMap().entries.map((entry) {
+    // Around the current song: a long queue is slow to send to the car.
+    final first = (player.currentIndex - 5).clamp(0, player.queue.length);
+    return player.queue
+        .asMap()
+        .entries
+        .skip(first)
+        .take(_maxItemsPerCategory)
+        .map((entry) {
       final i = entry.key;
       final song = entry.value;
       final artUrl = lib?.getCoverArtUrl(song.coverArt) ?? '';
@@ -781,15 +808,13 @@ class AndroidAutoService {
     if (lib == null) return;
     if (lib.isInitialized) return;
 
-    try {
-      await lib.initialize();
-    } catch (_) {}
-
-    if (!lib.isInitialized) {
-      for (var i = 0; i < 40 && !lib.isInitialized; i++) {
-        await Future.delayed(const Duration(milliseconds: 200));
-      }
-    }
+    final ready = lib.initialize().catchError((Object e) {
+      debugPrint('[AndroidAutoService] library not ready: $e');
+    });
+    // The lists saved on the phone are enough to show the menu; the car is
+    // told when the server's arrive.
+    await lib.cacheLoaded;
+    if (lib.cachedAllSongs.isEmpty) await ready;
   }
 
   Future<Set<String>> _getDownloadedIds() async {
@@ -867,7 +892,7 @@ class AndroidAutoService {
     return MediaItem(
       id: '$_prefixArtist${artist.id}',
       title: artist.name,
-      displaySubtitle: artist.albumCount != null ? '${artist.albumCount} album' : null,
+      displaySubtitle: artist.albumCount != null ? _l10n.albumsCount(artist.albumCount!) : null,
       playable: false,
     );
   }
@@ -879,7 +904,7 @@ class AndroidAutoService {
     return MediaItem(
       id: '$_prefixPlaylist${playlist.id}',
       title: playlist.name,
-      displaySubtitle: '${playlist.songCount} brani',
+      displaySubtitle: _l10n.songsCount(playlist.songCount ?? 0),
       artUri: _tryArtUri(artUrl),
       playable: false,
     );

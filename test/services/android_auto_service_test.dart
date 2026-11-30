@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:musly/models/models.dart';
@@ -107,6 +109,35 @@ void main() {
       expect(items[0].title, 'Album 1');
       expect(items[0].id, 'auto_album_a1');
     });
+  });
+
+  test('the saved library shows before the server answers', () async {
+    when(() => mockLibrary.isInitialized).thenReturn(false);
+    when(() => mockLibrary.isServerOfflineMode).thenReturn(false);
+    when(() => mockLibrary.initialize())
+        .thenAnswer((_) => Completer<void>().future);
+    when(() => mockLibrary.cacheLoaded).thenAnswer((_) async {});
+    when(() => mockLibrary.cachedAllSongs)
+        .thenReturn([Song(id: '1', title: 'Song 1')]);
+
+    final items = await service
+        .getChildren('AUTO_RECENT')
+        .timeout(const Duration(seconds: 1));
+
+    expect(items.single.title, 'Song 1');
+  });
+
+  test('a long queue is sent around the current song', () async {
+    when(() => mockPlayer.queue).thenReturn(
+        [for (var i = 0; i < 1000; i++) Song(id: '$i', title: 'Song $i')]);
+    when(() => mockPlayer.currentIndex).thenReturn(500);
+
+    final items = await service.getChildren('AUTO_QUEUE');
+
+    expect(items.length, 100);
+    expect(items.first.title, 'Song 495');
+    expect(items[5].title, '▶ Song 500');
+    expect(items[5].extras!['queueIndex'], 500);
   });
 
   group('playback actions', () {

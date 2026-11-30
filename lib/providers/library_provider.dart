@@ -202,6 +202,23 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
     return _mergedArtistsCache!;
   }
 
+  final Completer<void> _cacheLoaded = Completer<void>();
+
+  /// Completes once the library saved on the phone is loaded, before the
+  /// server answers.
+  @override
+  Future<void> get cacheLoaded => _cacheLoaded.future;
+
+  void _markCacheLoaded() {
+    if (!_cacheLoaded.isCompleted) _cacheLoaded.complete();
+  }
+
+  /// Makes sure there are songs to play, from the phone if possible.
+  Future<void> ensureSongs() async {
+    if (cachedAllSongs.isNotEmpty || _randomSongs.isNotEmpty) return;
+    if (!_isInitialized) await initialize();
+  }
+
   Future<void> initialize() async {
     if (_isInitialized) return;
 
@@ -234,6 +251,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
         _playlists = _cachedPlaylists;
       }
 
+      _markCacheLoaded();
       _audioHandler.notifyAutoChildrenChanged();
 
       if (!_serverOfflineMode) {
@@ -254,11 +272,13 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
       }
 
       _isInitialized = true;
+      _audioHandler.notifyAutoChildrenChanged();
       _preloadCoverArt();
       _scheduleBackgroundRefresh();
     } catch (e) {
       _error = e.toString();
     } finally {
+      _markCacheLoaded();
       _isLoading = false;
       notifyListeners();
     }
