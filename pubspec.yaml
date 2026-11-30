@@ -63,6 +63,9 @@ dependencies:
   sqlite3: ^2.9.4
 dependency_overrides:
   ffi: ^2.1.4
+  # smtc_windows (Windows media keys) was generated with this exact version
+  # and refuses to start with any other.
+  flutter_rust_bridge: 2.11.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

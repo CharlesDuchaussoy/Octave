@@ -26,6 +26,7 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 - La lecture passe par mpv, comme sous Linux : avec le lecteur de Windows, le premier titre restait muet et en pause, et le passage au titre suivant arrêtait la lecture.
 - La bibliothèque est enregistrée sur l'ordinateur ; elle ne l'était pas.
 - L'installateur contient les composants Visual C++ : sans eux, Octave ne démarrait pas sur certains ordinateurs.
+- Les touches multimédia du clavier et les commandes de Windows marchent : leur module refusait de démarrer.
 - Un ordinateur relié par câble utilise la qualité Wi-Fi et non celle des données mobiles.
 
 ### Temps de lecture
