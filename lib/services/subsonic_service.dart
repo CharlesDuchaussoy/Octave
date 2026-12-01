@@ -11,6 +11,7 @@ import 'lrclib_service.dart';
 import '../octave/server/library_actions.dart';
 import '../octave/server/taste_artists.dart';
 import '../octave/server/queue_handoff.dart';
+import '../octave/server/server_address.dart';
 
 class PingResult {
   final bool success;
@@ -100,12 +101,18 @@ class SubsonicService {
   /// by the car can come before that.
   Future<void> startup = Future.value();
 
-  String? _activeBaseUrl;
-  String get activeBaseUrl => _activeBaseUrl ?? _config?.normalizedUrl ?? '';
+  ServerAddress? _address;
+  String get activeBaseUrl =>
+      _address?.current ?? _config?.normalizedUrl ?? '';
+
+  /// Called when the server is reached at another address: songs already
+  /// loaded use the old one.
+  void Function()? onAddressChanged;
 
   Future<void> configure(ServerConfig config) async {
     _config = config;
-    _activeBaseUrl = config.normalizedUrl;
+    _address?.dispose();
+    _address = null;
     await _configureCertificateValidation(
       config.allowSelfSignedCertificates,
       customCertPath: config.customCertificatePath,
@@ -113,33 +120,36 @@ class SubsonicService {
       clientCertPassword: config.clientCertificatePassword,
     );
 
-    if (config.lanUrl != null && config.lanUrl!.trim().isNotEmpty) {
-      final lanNormalized = config.normalizedLanUrl;
-      if (lanNormalized != null) {
-        try {
-          final authParams = _getAuthParams();
-          final q = authParams.entries
-              .map((e) =>
-                  '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}')
-              .join('&');
-          final pingUrl = '$lanNormalized/rest/ping?$q';
-          final resp =
-              await _dio.get(pingUrl).timeout(const Duration(seconds: 3));
-          if (resp.statusCode == 200) {
-            _activeBaseUrl = lanNormalized;
-            debugPrint(
-                '[Subsonic] Successfully connected via LAN: $lanNormalized');
-          }
-        } catch (_) {
-          debugPrint(
-              '[Subsonic] LAN unavailable, using WAN: ${config.normalizedUrl}');
-          _activeBaseUrl = config.normalizedUrl;
-        }
-      }
+    final home = config.normalizedLanUrl;
+    if (home != null) {
+      final address = ServerAddress(
+        everywhere: config.normalizedUrl,
+        home: home,
+        homeAnswers: () => _answersAt(home),
+        onChanged: () => onAddressChanged?.call(),
+      );
+      _address = address;
+      await address.start();
+      // Another server was chosen meanwhile.
+      if (_address != address) return;
     }
 
     _clientSalt = await StorageService().getOrCreateSubsonicSalt();
     _stableAuthParams = null;
+  }
+
+  /// Asks without the account: on another network, something else may be
+  /// at [baseUrl]. A Subsonic server answers, if only to say that the
+  /// account is missing.
+  Future<bool> _answersAt(String baseUrl) async {
+    final response = await _dio.get<String>(
+      '$baseUrl/rest/ping?v=$_apiVersion&c=$_clientName&f=json',
+      options: Options(
+        responseType: ResponseType.plain,
+        validateStatus: (_) => true,
+      ),
+    );
+    return response.data?.contains('subsonic-response') ?? false;
   }
 
   Future<String> resolveStreamUrlAsync(Song song) async {

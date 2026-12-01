@@ -262,6 +262,37 @@ void main() {
       expect(audio.loads.length, 1);
     });
 
+    test('a song loaded at the home address loads again after leaving',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'persistent_queue': '[{"id":"a","title":"A"}]',
+        'persistent_queue_index': 0,
+        'persistent_queue_song_id': 'a',
+      });
+      final audio = _FakeAudioPlugin()..install();
+      final server = _ReachableSubsonic();
+      final player = PlayerProvider(
+        server,
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        MuslyAudioHandler(),
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(() async {
+        await player.stop();
+        player.dispose();
+      });
+      await player.preparePlayback();
+      expect(audio.loads.length, 1);
+
+      server.onAddressChanged!();
+      await player.play();
+      await until(() => audio.plays == 1);
+      expect(audio.loads.length, 2);
+    });
+
     test('a pause ends the attempts to bring a stream back', () async {
       SharedPreferences.setMockInitialValues({
         'persistent_queue': '[{"id":"a","title":"A"}]',
