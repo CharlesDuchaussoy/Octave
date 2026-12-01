@@ -26,6 +26,19 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 - Une recherche vocale qui démarre Octave lance bien un titre.
 - Le journal joint à un signalement donne le délai entre Lecture et le premier son.
 
+### Windows
+
+- La lecture passe par mpv, comme sous Linux : avec le lecteur de Windows, le premier titre restait muet et en pause, et le passage au titre suivant arrêtait la lecture.
+- La bibliothèque est enregistrée sur l'ordinateur ; elle ne l'était pas.
+- L'installateur contient les composants Visual C++ : sans eux, Octave ne démarrait pas sur certains ordinateurs.
+- Les touches multimédia du clavier et les commandes de Windows marchent : leur module refusait de démarrer.
+- Un ordinateur relié par câble utilise la qualité Wi-Fi et non celle des données mobiles.
+
+### Temps de lecture
+
+- La durée affichée est celle du serveur quand le lecteur ne la connaît pas encore ou la devine mal : elle passait par 0:00 ou par une estimation.
+- Sur ordinateur, le temps écoulé suit le lecteur sans être écrasé deux fois par seconde, les titres de plus d'une heure affichent les heures, et glisser la barre ne déplace le titre qu'au relâchement.
+
 ## 1.0.0 — 29 octobre 2026
 
 Basée sur Musly 2.0.3 (`master` au commit `b199276`, 18 octobre 2026).

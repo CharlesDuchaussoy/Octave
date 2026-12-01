@@ -512,13 +512,25 @@ class _PlayerControls extends StatelessWidget {
   }
 }
 
-class _ProgressBar extends StatelessWidget {
+class _ProgressBar extends StatefulWidget {
   const _ProgressBar();
+
+  @override
+  State<_ProgressBar> createState() => _ProgressBarState();
+}
+
+class _ProgressBarState extends State<_ProgressBar> {
+  /// Where the thumb is dragged to: the song only moves once released.
+  double? _dragged;
 
   String _formatDuration(Duration duration) {
     String twoDigits(int n) => n.toString().padLeft(2, '0');
-    String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
-    return '${duration.inMinutes}:$twoDigitSeconds';
+    final seconds = twoDigits(duration.inSeconds.remainder(60));
+    if (duration.inHours > 0) {
+      final minutes = twoDigits(duration.inMinutes.remainder(60));
+      return '${duration.inHours}:$minutes:$seconds';
+    }
+    return '${duration.inMinutes}:$seconds';
   }
 
   @override
@@ -529,66 +541,77 @@ class _ProgressBar extends StatelessWidget {
       fontFamily: 'Inter',
     );
 
-    return Selector<PlayerProvider, (Duration, Duration)>(
-      selector: (_, p) => (p.position, p.duration),
+    return Selector<PlayerProvider, (Duration, String?)>(
+      // The song too: a paused player sends no position when it changes.
+      selector: (_, p) => (p.duration, p.currentSong?.id),
       builder: (context, data, _) {
-        final (position, duration) = data;
+        final duration = data.$1;
         final provider = context.read<PlayerProvider>();
+        final max = duration.inMilliseconds.toDouble();
 
         return ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 36,
-                child: Text(
-                  _formatDuration(position),
-                  style: timeStyle,
-                  textAlign: TextAlign.right,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SizedBox(
-                  height: 16,
-                  child: SliderTheme(
-                    data: SliderThemeData(
-                      trackHeight: 3.5,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 5,
-                      ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 12,
-                      ),
-                      activeTrackColor: Colors.white,
-                      inactiveTrackColor: context.octave.progressTrack,
-                      thumbColor: Colors.white,
-                      overlayColor: Colors.white.withValues(alpha: 0.15),
-                    ),
-                    child: Slider(
-                      value: position.inMilliseconds.toDouble().clamp(
-                            0.0,
-                            duration.inMilliseconds.toDouble(),
-                          ),
-                      min: 0.0,
-                      max: duration.inMilliseconds.toDouble(),
-                      onChanged: (value) {
-                        provider.seek(Duration(milliseconds: value.round()));
-                      },
+          child: StreamBuilder<Duration>(
+            stream: provider.positionStream,
+            builder: (context, _) {
+              final value = (_dragged ??
+                      provider.position.inMilliseconds.toDouble())
+                  .clamp(0.0, max);
+              return Row(
+                children: [
+                  SizedBox(
+                    width: 44,
+                    child: Text(
+                      _formatDuration(Duration(milliseconds: value.round())),
+                      style: timeStyle,
+                      textAlign: TextAlign.right,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 36,
-                child: Text(
-                  _formatDuration(duration),
-                  style: timeStyle,
-                  textAlign: TextAlign.left,
-                ),
-              ),
-            ],
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SizedBox(
+                      height: 16,
+                      child: SliderTheme(
+                        data: SliderThemeData(
+                          trackHeight: 3.5,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 5,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 12,
+                          ),
+                          activeTrackColor: Colors.white,
+                          inactiveTrackColor: context.octave.progressTrack,
+                          thumbColor: Colors.white,
+                          overlayColor: Colors.white.withValues(alpha: 0.15),
+                        ),
+                        child: Slider(
+                          value: value,
+                          min: 0.0,
+                          max: max,
+                          onChanged: (value) =>
+                              setState(() => _dragged = value),
+                          onChangeEnd: (value) {
+                            setState(() => _dragged = null);
+                            provider.seek(
+                                Duration(milliseconds: value.round()));
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 44,
+                    child: Text(
+                      _formatDuration(duration),
+                      style: timeStyle,
+                      textAlign: TextAlign.left,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         );
       },

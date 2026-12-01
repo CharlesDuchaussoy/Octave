@@ -293,6 +293,60 @@ void main() {
       expect(audio.loads.length, 2);
     });
 
+    test('the duration of the server wins over the guess of the player',
+        () async {
+      final audio = _FakeAudioPlugin()..install();
+      final player = PlayerProvider(
+        _ReachableSubsonic(),
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        MuslyAudioHandler(),
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(() async {
+        await player.stop();
+        player.dispose();
+      });
+      final shown = <Duration>[];
+
+      // The fake player says 200 seconds.
+      final song = Song(id: 'a', title: 'A', duration: 240);
+      player.addListener(() {
+        if (player.currentSong != null) shown.add(player.duration);
+      });
+      await player.playSong(song, playlist: [song]);
+      await until(() => audio.plays == 1);
+
+      expect(player.duration, const Duration(seconds: 240));
+      expect(shown.skip(1), everyElement(const Duration(seconds: 240)));
+    });
+
+    test('a duration the server does not know comes from the player',
+        () async {
+      final audio = _FakeAudioPlugin()..install();
+      final player = PlayerProvider(
+        _ReachableSubsonic(),
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        MuslyAudioHandler(),
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(() async {
+        await player.stop();
+        player.dispose();
+      });
+
+      final song = Song(id: 'a', title: 'A');
+      await player.playSong(song, playlist: [song]);
+      await until(() => audio.plays == 1);
+
+      expect(player.duration, const Duration(seconds: 200));
+    });
+
     test('a pause ends the attempts to bring a stream back', () async {
       SharedPreferences.setMockInitialValues({
         'persistent_queue': '[{"id":"a","title":"A"}]',

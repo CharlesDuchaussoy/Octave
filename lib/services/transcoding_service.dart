@@ -137,7 +137,9 @@ class TranscodingService extends ChangeNotifier {
   }
 
   void _updateConnectionType(List<ConnectivityResult> results) {
-    final newType = results.contains(ConnectivityResult.wifi)
+    // A computer on a cable is not on mobile data.
+    final newType = results.contains(ConnectivityResult.wifi) ||
+            results.contains(ConnectivityResult.ethernet)
         ? ConnectionType.wifi
         : ConnectionType.mobile;
 

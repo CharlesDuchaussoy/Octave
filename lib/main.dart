@@ -62,7 +62,9 @@ void main() async {
   }
 
   try {
-    JustAudioMediaKit.ensureInitialized(linux: true, windows: false);
+    // The name in the volume mixer.
+    JustAudioMediaKit.title = 'Octave';
+    JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
   } catch (e) {
     debugPrint('MediaKit init failed: $e');
   }

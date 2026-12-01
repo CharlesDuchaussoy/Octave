@@ -99,6 +99,45 @@ void main() {
       });
     }
 
+    testWidgets('dragging the bar moves the song once, when released',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      libraryProvider.setServerOfflineMode(true);
+      playerProvider.playSong(Song(
+        id: 'long',
+        title: 'Long Song',
+        artist: 'Test Artist',
+        duration: 4000,
+      ));
+      await tester.pumpWidget(
+        createTestApp(
+          playerProvider: playerProvider,
+          libraryProvider: libraryProvider,
+          subsonicService: subsonicService,
+          child: const SizedBox(height: 90, child: DesktopPlayerBar()),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('0:00'), findsOneWidget);
+      expect(find.text('1:06:40'), findsOneWidget);
+
+      final bar = find.byWidgetPredicate(
+          (w) => w is Slider && w.max == const Duration(seconds: 4000).inMilliseconds);
+      final drag = await tester.startGesture(tester.getCenter(bar));
+      await drag.moveBy(const Offset(40, 0));
+      await tester.pump();
+      expect(playerProvider.position, Duration.zero);
+      expect(find.text('0:00'), findsNothing);
+
+      await drag.up();
+      await tester.pump();
+      expect(playerProvider.position, greaterThan(const Duration(minutes: 30)));
+
+      // Let the preload timer of playSong end.
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets(
         'renders favorite, add to playlist, and more options buttons for current song',
         (tester) async {
