@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:musly/models/server_config.dart';
@@ -11,6 +13,24 @@ void main() {
       TestWidgetsFlutterBinding.ensureInitialized();
       SharedPreferences.setMockInitialValues({});
       service = SubsonicService();
+    });
+
+    test('a request made while the app starts waits for the server', () async {
+      final service = SubsonicService();
+      final configured = Completer<void>();
+      service.startup = configured.future;
+
+      final answer = service.search('song').then<Object>((r) => r,
+          onError: (Object e) => e);
+      await pumpEventQueue();
+      await service.configure(ServerConfig(
+        serverUrl: 'http://127.0.0.1:9',
+        username: 'u',
+        password: 'p',
+      ));
+      configured.complete();
+
+      expect('${await answer}', isNot(contains('not configured')));
     });
 
     test('should initialize without configuration', () {

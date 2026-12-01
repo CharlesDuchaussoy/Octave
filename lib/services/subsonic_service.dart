@@ -360,6 +360,8 @@ class SubsonicService {
     String endpoint, [
     Map<String, String>? params,
   ]) async {
+    // The car can ask for a song while the app is still starting.
+    await startup;
     final url = _buildUrl(endpoint, params);
 
     try {
