@@ -2,7 +2,31 @@
 
 Ce fichier liste les modifications d'Octave par rapport à [Musly](https://github.com/dddevid/Musly). Le journal de Musly lui-même est dans [CHANGELOG.md](CHANGELOG.md).
 
-## 1.0.0 — en préparation
+## 1.0.1 — en préparation
+
+### Android Auto et lecture
+
+- Un titre converti par le serveur démarre sans être d'abord téléchargé en entier, ce qui pouvait prendre plusieurs minutes en voiture. La conversion se fait en MP3 ; le format Opus, en cause, n'est plus proposé et un choix Opus déjà enregistré passe en MP3.
+- La qualité « Originale » envoie bien le fichier d'origine : il était quand même converti.
+- Quand la voiture ouvre Octave, l'appui sur Lecture attend que l'app soit prête au lieu de se perdre, et le menu n'arrive plus vide.
+- La reprise charge le titre directement au bon endroit.
+- Toucher un titre de la file en pause le lance, toucher un titre d'un album ou d'une playlist met cette liste dans la file et non toute la bibliothèque, et un titre introuvable ne reste plus en chargement.
+- Quand le réseau se coupe (tunnel, zone blanche), Octave attend et reprend le même titre au même endroit, pendant 10 minutes au plus, au lieu de passer les titres suivants puis de s'arrêter.
+- En voiture, un seul appui suffit : appuyer de nouveau pendant le chargement ne met plus en pause et ne recharge plus le titre, et une pause pendant le chargement est respectée.
+- Octave se déclare en lecture dès l'appui et garde son service actif quand il charge un titre : Android pouvait sinon refuser ce service et couper le son, surtout depuis Android 17.
+- Le titre à reprendre se charge dès que la voiture se connecte, et c'est bien lui que la voiture propose de reprendre.
+- Lecture avec une file vide lance des titres au hasard.
+- Le menu de la voiture s'affiche avec la bibliothèque du téléphone sans attendre le serveur, et une longue file s'affiche autour du titre en cours.
+- « Aléatoire » prépare 100 titres au lieu de toute la bibliothèque.
+- Les nombres de titres et d'albums du menu de la voiture sont en français (certains étaient en italien).
+- Les touches Lecture et Pause d'une voiture ou d'un casque Bluetooth font ce qu'elles disent : Lecture ne met plus en pause un titre déjà lancé, et Pause ne relance plus un titre en pause.
+- Un titre démarre dès qu'une demi-seconde de musique est reçue, au lieu de 2,5 secondes.
+- En Bluetooth seul, le titre à reprendre se charge aussi à la connexion de la voiture ou du casque, si Octave tourne déjà.
+- L'adresse locale du serveur est choisie de nouveau à chaque changement de réseau : en quittant la maison, Octave attendait un serveur injoignable.
+- Une recherche vocale qui démarre Octave lance bien un titre.
+- Le journal joint à un signalement donne le délai entre Lecture et le premier son.
+
+## 1.0.0 — 29 octobre 2026
 
 Basée sur Musly 2.0.3 (`master` au commit `b199276`, 18 octobre 2026).
 

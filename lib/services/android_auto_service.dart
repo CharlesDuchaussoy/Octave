@@ -23,6 +23,7 @@ abstract class AndroidAutoDelegate {
   Future<void> playSong(Song song, {List<Song>? playlist, int startIndex});
   Future<void> skipToIndex(int index);
   Future<void> play();
+  Future<void> preparePlayback();
   Future<void> shuffleLibrary();
   Future<void> toggleStar(Song song);
 }
@@ -38,6 +39,7 @@ abstract class AndroidAutoLibraryDelegate {
   bool get hasRadioStations;
 
   Future<void> initialize();
+  Future<void> get cacheLoaded;
   Future<List<Song>> getAlbumSongs(String albumId);
   Future<List<Album>> getArtistAlbums(String artistId);
   Future<Playlist> getPlaylist(String playlistId);
@@ -98,7 +100,11 @@ class AndroidAutoService {
   }
 
   AppLocalizations get _l10n {
-    return lookupAppLocalizations(ui.PlatformDispatcher.instance.locale);
+    final locale = ui.PlatformDispatcher.instance.locale;
+    // An unknown language would otherwise leave the menu empty.
+    return lookupAppLocalizations(AppLocalizations.delegate.isSupported(locale)
+        ? locale
+        : const ui.Locale('en'));
   }
 
 
@@ -109,9 +115,15 @@ class AndroidAutoService {
     try {
       switch (parentId) {
         case AudioService.browsableRootId:
+          // The car just connected: have the song ready for Play.
+          _playerDelegate?.preparePlayback().ignore();
           return await _buildRootItems();
 
         case AudioService.recentRootId:
+          final current = _playerDelegate?.currentSong;
+          if (current != null) return [_songToMediaItem(current)];
+          return await _buildRecentItems();
+
         case _idRecent:
           return await _buildRecentItems();
 
@@ -263,6 +275,20 @@ class AndroidAutoService {
     }
   }
 
+  String? _switchingTo;
+
+  Future<void> _switchServer(String id, ServerConfig config) async {
+    if (_switchingTo == id) return;
+    _switchingTo = id;
+    try {
+      await _authProvider!.switchProfile(config);
+    } catch (e) {
+      debugPrint('[AndroidAutoService] server switch failed: $e');
+    } finally {
+      _switchingTo = null;
+    }
+  }
+
   Future<List<MediaItem>> _buildRootItems() async {
     final player = _playerDelegate;
     final settings = AndroidAutoSettingsService();
@@ -281,7 +307,8 @@ class AndroidAutoService {
             final targetConfig = profiles.where((p) => '${p.serverFamily}_${p.serverUrl}_${p.username}' == desiredServerId).firstOrNull;
             
             if (targetConfig != null) {
-              await _authProvider!.switchProfile(targetConfig);
+              // The menu does not wait for the other server to answer.
+              unawaited(_switchServer(desiredServerId, targetConfig));
             }
           }
         }
@@ -435,7 +462,7 @@ class AndroidAutoService {
       songs = songs.where((s) => ids.contains(s.id)).toList();
     }
 
-    return songs.take(_maxItemsPerCategory).map(_songToMediaItem).toList();
+    return _songListItems(songs.take(_maxItemsPerCategory).toList());
   }
 
   Future<List<MediaItem>> _buildFavoritesItems() async {
@@ -453,7 +480,7 @@ class AndroidAutoService {
         ),
       ];
     }
-    return starred.take(_maxItemsPerCategory).map(_songToMediaItem).toList();
+    return _songListItems(starred.take(_maxItemsPerCategory).toList());
   }
 
   Future<List<MediaItem>> _buildAlbumItems() async {
@@ -522,7 +549,7 @@ class AndroidAutoService {
     return genres.take(_maxItemsPerCategory).map((g) => _browsableItem(
       id: '$_prefixGenre${Uri.encodeComponent(g.value)}',
       title: g.value,
-      displaySubtitle: '${g.songCount} brani',
+      displaySubtitle: _l10n.songsCount(g.songCount),
       iconUri: _androidResourceUri('ic_auto_genres'),
     )).toList();
   }
@@ -566,6 +593,7 @@ class AndroidAutoService {
     }
 
     final downloaded = lib.cachedAllSongs.where((s) => ids.contains(s.id)).toList();
+    _songListItems(downloaded.take(_maxItemsPerCategory).toList());
     return downloaded.take(_maxItemsPerCategory).map((song) {
       final localCover = _offlineService.getLocalCoverArtPath(song.id);
       final artUri = localCover != null && File(localCover).existsSync()
@@ -588,7 +616,14 @@ class AndroidAutoService {
     if (player == null || player.queue.isEmpty) return const [];
 
     final lib = _libraryDelegate;
-    return player.queue.asMap().entries.map((entry) {
+    // Around the current song: a long queue is slow to send to the car.
+    final first = (player.currentIndex - 5).clamp(0, player.queue.length);
+    return player.queue
+        .asMap()
+        .entries
+        .skip(first)
+        .take(_maxItemsPerCategory)
+        .map((entry) {
       final i = entry.key;
       final song = entry.value;
       final artUrl = lib?.getCoverArtUrl(song.coverArt) ?? '';
@@ -614,10 +649,10 @@ class AndroidAutoService {
         final songs = lib.cachedAllSongs
             .where((s) => s.albumId == albumId && ids.contains(s.id))
             .toList();
-        if (songs.isNotEmpty) return songs.map(_songToMediaItem).toList();
+        if (songs.isNotEmpty) return _songListItems(songs);
       }
       final songs = await lib.getAlbumSongs(albumId);
-      return songs.map(_songToMediaItem).toList();
+      return _songListItems(songs);
     } catch (e) {
       debugPrint('[AndroidAutoService] _buildAlbumSongItems($albumId) error: $e');
       return const [];
@@ -663,12 +698,11 @@ class AndroidAutoService {
         );
         if (cached.songs != null && cached.songs!.isNotEmpty) {
           final offline = cached.songs!.where((s) => ids.contains(s.id)).toList();
-          if (offline.isNotEmpty) return offline.map(_songToMediaItem).toList();
+          if (offline.isNotEmpty) return _songListItems(offline);
         }
       }
       final playlist = await lib.getPlaylist(playlistId);
-      final songs = playlist.songs ?? [];
-      return songs.map(_songToMediaItem).toList();
+      return _songListItems(playlist.songs ?? []);
     } catch (e) {
       debugPrint('[AndroidAutoService] _buildPlaylistSongItems($playlistId) error: $e');
       return const [];
@@ -685,10 +719,10 @@ class AndroidAutoService {
             .where((s) => ids.contains(s.id) && s.genre?.toLowerCase() == genre.toLowerCase())
             .take(_maxItemsPerCategory)
             .toList();
-        return songs.map(_songToMediaItem).toList();
+        return _songListItems(songs);
       }
       final songs = await lib.getSongsByGenre(genre);
-      return songs.take(_maxItemsPerCategory).map(_songToMediaItem).toList();
+      return _songListItems(songs.take(_maxItemsPerCategory).toList());
     } catch (e) {
       debugPrint('[AndroidAutoService] _buildGenreSongItems($genre) error: $e');
       return const [];
@@ -703,14 +737,29 @@ class AndroidAutoService {
     final queueIdx = player.queue.indexWhere((s) => s.id == songId);
     if (queueIdx != -1) {
       await player.skipToIndex(queueIdx);
+      // Moving in a paused queue does not start it.
+      if (!player.isPlaying) await player.play();
       return;
     }
 
+    final list = _songLists[songId];
+    if (list != null) {
+      final idx = list.indexWhere((s) => s.id == songId);
+      if (idx != -1) {
+        await player.playSong(list[idx], playlist: list, startIndex: idx);
+        return;
+      }
+    }
+
     if (lib != null) {
+      if (lib.cachedAllSongs.isEmpty) await _ensureLibraryReady();
       final allSongs = lib.cachedAllSongs;
       final idx = allSongs.indexWhere((s) => s.id == songId);
       if (idx != -1) {
-        await player.playSong(allSongs[idx], playlist: allSongs, startIndex: idx);
+        // Not the whole library: every song of the queue is prepared before
+        // the first one plays.
+        final next = allSongs.skip(idx).take(_libraryQueueSize).toList();
+        await player.playSong(next.first, playlist: next, startIndex: 0);
         return;
       }
     }
@@ -720,7 +769,7 @@ class AndroidAutoService {
       if (song == null && lib != null) {
         final result = await lib.search(songId);
         if (result.songs.isNotEmpty) {
-          song = result.songs.firstWhere((s) => s.id == songId, orElse: () => result.songs.first);
+          song = result.songs.where((s) => s.id == songId).firstOrNull;
         }
       }
 
@@ -766,15 +815,13 @@ class AndroidAutoService {
     if (lib == null) return;
     if (lib.isInitialized) return;
 
-    try {
-      await lib.initialize();
-    } catch (_) {}
-
-    if (!lib.isInitialized) {
-      for (var i = 0; i < 40 && !lib.isInitialized; i++) {
-        await Future.delayed(const Duration(milliseconds: 200));
-      }
-    }
+    final ready = lib.initialize().catchError((Object e) {
+      debugPrint('[AndroidAutoService] library not ready: $e');
+    });
+    // The lists saved on the phone are enough to show the menu; the car is
+    // told when the server's arrive.
+    await lib.cacheLoaded;
+    if (lib.cachedAllSongs.isEmpty) await ready;
   }
 
   Future<Set<String>> _getDownloadedIds() async {
@@ -783,6 +830,19 @@ class AndroidAutoService {
   }
 
   final Map<String, Song> _songCache = {};
+
+  static const _libraryQueueSize = 100;
+
+  /// The list each song was last shown in, to queue it when it is tapped.
+  final Map<String, List<Song>> _songLists = {};
+
+  List<MediaItem> _songListItems(List<Song> songs) {
+    if (_songLists.length > 2000) _songLists.clear();
+    for (final song in songs) {
+      _songLists[song.id] = songs;
+    }
+    return songs.map(_songToMediaItem).toList();
+  }
 
   MediaItem _songToMediaItem(Song song) {
     if (_songCache.length > 2000) _songCache.clear();
@@ -839,7 +899,7 @@ class AndroidAutoService {
     return MediaItem(
       id: '$_prefixArtist${artist.id}',
       title: artist.name,
-      displaySubtitle: artist.albumCount != null ? '${artist.albumCount} album' : null,
+      displaySubtitle: artist.albumCount != null ? _l10n.albumsCount(artist.albumCount!) : null,
       playable: false,
     );
   }
@@ -851,7 +911,7 @@ class AndroidAutoService {
     return MediaItem(
       id: '$_prefixPlaylist${playlist.id}',
       title: playlist.name,
-      displaySubtitle: '${playlist.songCount} brani',
+      displaySubtitle: _l10n.songsCount(playlist.songCount ?? 0),
       artUri: _tryArtUri(artUrl),
       playable: false,
     );

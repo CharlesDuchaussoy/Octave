@@ -16,6 +16,7 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - third_party/**
   errors:
     experimental_member_use: ignore
 include: package:flutter_lints/flutter.yaml

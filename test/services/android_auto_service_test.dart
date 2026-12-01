@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:musly/models/models.dart';
@@ -28,6 +30,7 @@ void main() {
     mockPlayer = MockPlayerDelegate();
     mockLibrary = MockLibraryDelegate();
 
+    when(() => mockPlayer.preparePlayback()).thenAnswer((_) async {});
     when(() => mockOffline.isOfflineMode).thenReturn(false);
     when(() => mockSubsonic.getCoverArtUrl(any(), size: any(named: 'size'))).thenReturn('http://cover.url');
     when(() => mockLibrary.getCoverArtUrl(any())).thenReturn('http://cover.url');
@@ -109,6 +112,53 @@ void main() {
     });
   });
 
+  test('the song gets ready when the car connects', () async {
+    when(() => mockPlayer.currentSong).thenReturn(null);
+    when(() => mockPlayer.queue).thenReturn([]);
+
+    await service.getChildren(AudioService.browsableRootId);
+
+    verify(() => mockPlayer.preparePlayback()).called(1);
+  });
+
+  test('what to resume is the current song', () async {
+    when(() => mockPlayer.currentSong)
+        .thenReturn(Song(id: 'now', title: 'Now'));
+
+    final items = await service.getChildren(AudioService.recentRootId);
+
+    expect(items.single.id, 'auto_song_now');
+  });
+
+  test('the saved library shows before the server answers', () async {
+    when(() => mockLibrary.isInitialized).thenReturn(false);
+    when(() => mockLibrary.isServerOfflineMode).thenReturn(false);
+    when(() => mockLibrary.initialize())
+        .thenAnswer((_) => Completer<void>().future);
+    when(() => mockLibrary.cacheLoaded).thenAnswer((_) async {});
+    when(() => mockLibrary.cachedAllSongs)
+        .thenReturn([Song(id: '1', title: 'Song 1')]);
+
+    final items = await service
+        .getChildren('AUTO_RECENT')
+        .timeout(const Duration(seconds: 1));
+
+    expect(items.single.title, 'Song 1');
+  });
+
+  test('a long queue is sent around the current song', () async {
+    when(() => mockPlayer.queue).thenReturn(
+        [for (var i = 0; i < 1000; i++) Song(id: '$i', title: 'Song $i')]);
+    when(() => mockPlayer.currentIndex).thenReturn(500);
+
+    final items = await service.getChildren('AUTO_QUEUE');
+
+    expect(items.length, 100);
+    expect(items.first.title, 'Song 495');
+    expect(items[5].title, '▶ Song 500');
+    expect(items[5].extras!['queueIndex'], 500);
+  });
+
   group('playback actions', () {
     test('playFromMediaId handles shuffle', () async {
       when(() => mockPlayer.shuffleLibrary()).thenAnswer((_) => Future.value());
@@ -132,6 +182,69 @@ void main() {
       await service.playFromSearch('test query');
 
       verify(() => mockPlayer.playSong(song, playlist: [song], startIndex: 0)).called(1);
+    });
+
+    group('a tapped song', () {
+      final songs = [
+        for (var i = 0; i < 300; i++) Song(id: 's$i', title: 'Song $i'),
+      ];
+
+      setUp(() {
+        registerFallbackValue(songs.first);
+        when(() => mockLibrary.isInitialized).thenReturn(true);
+        when(() => mockLibrary.isServerOfflineMode).thenReturn(false);
+        when(() => mockLibrary.cachedAllSongs).thenReturn(songs);
+        when(() => mockPlayer.queue).thenReturn([]);
+        when(() => mockPlayer.isPlaying).thenReturn(true);
+        when(() => mockPlayer.play()).thenAnswer((_) async {});
+        when(() => mockPlayer.skipToIndex(any())).thenAnswer((_) async {});
+        when(() => mockPlayer.playSong(any(),
+            playlist: any(named: 'playlist'),
+            startIndex: any(named: 'startIndex'))).thenAnswer((_) async {});
+      });
+
+      test('of the paused queue starts playing', () async {
+        when(() => mockPlayer.queue).thenReturn([songs[0], songs[1]]);
+        when(() => mockPlayer.isPlaying).thenReturn(false);
+
+        await service.playFromMediaId('auto_song_s1');
+
+        verify(() => mockPlayer.skipToIndex(1)).called(1);
+        verify(() => mockPlayer.play()).called(1);
+      });
+
+      test('of a playlist queues that playlist', () async {
+        final list = [songs[5], songs[9], songs[2]];
+        when(() => mockOffline.getLocalCoverArtPath(any())).thenReturn(null);
+        when(() => mockLibrary.getPlaylist('p1')).thenAnswer((_) async =>
+            Playlist(
+                id: 'p1', name: 'P', songCount: 3, duration: 0, songs: list));
+        await service.getChildren('auto_playlist_p1');
+
+        await service.playFromMediaId('auto_song_s9');
+
+        verify(() => mockPlayer.playSong(songs[9],
+            playlist: list, startIndex: 1)).called(1);
+      });
+
+      test('of the library does not queue the whole library', () async {
+        await service.playFromMediaId('auto_song_s10');
+
+        final queue = verify(() => mockPlayer.playSong(songs[10],
+            playlist: captureAny(named: 'playlist'),
+            startIndex: 0)).captured.single as List<Song>;
+        expect(queue.length, 100);
+        expect(queue.first.id, 's10');
+      });
+
+      test('that the server cannot find plays nothing else', () async {
+        when(() => mockLibrary.search('gone')).thenAnswer((_) async =>
+            SearchResult(songs: [songs[0]], albums: [], artists: []));
+
+        await service.playFromMediaId('auto_song_gone');
+
+        verifyNever(() => mockPlayer.playSong(any()));
+      });
     });
   });
 }

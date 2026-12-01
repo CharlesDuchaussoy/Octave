@@ -14,6 +14,14 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer _player = AudioPlayer(
     handleAudioSessionActivation: false,
     handleInterruptions: false,
+    audioLoadConfiguration: const AudioLoadConfiguration(
+      // By default a song starts once 2.5 seconds of it are there, which is
+      // long on a car's mobile network.
+      androidLoadControl: AndroidLoadControl(
+        bufferForPlaybackDuration: Duration(milliseconds: 500),
+        bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2500),
+      ),
+    ),
   );
   static const _pitchChannel = MethodChannel('com.devid.musly/pitch');
 
@@ -37,7 +45,6 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> Function()? onSkipNext;
   Future<void> Function()? onSkipPrevious;
   Future<void> Function(Duration)? onSeekTo;
-  Future<void> Function()? onTogglePlayPause;
   void Function(int volumePercent)? onSetRemoteVolume;
   void Function(AudioServiceRepeatMode repeatMode)? onSetRepeatMode;
   void Function(AudioServiceShuffleMode shuffleMode)? onSetShuffleMode;
@@ -119,19 +126,84 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
 
   StreamSubscription<PlaybackEvent>? _localStateSub;
 
-  MuslyAudioHandler() {
-    _localStateSub = _player.playbackEventStream.listen((event) {
-      if (_remotePlayback) return;
-      playbackState.add(_buildPlaybackState(event));
-    });
+  /// With [waitForApp], commands wait for [setAutoService]. Android Auto
+  /// starts the app in the background and sends them while the player is
+  /// still being created: a play was lost and the menu came back empty.
+  MuslyAudioHandler({bool waitForApp = false})
+      : _appReady = waitForApp ? Completer<void>() : null {
+    _localStateSub = _player.playbackEventStream.listen(
+      (event) {
+        _logFirstSound();
+        if (_player.playing) _stopped = false;
+        if (_starting &&
+            _player.playing &&
+            _player.processingState == ProcessingState.ready) {
+          _endStart();
+        }
+        if (_remotePlayback || _recovering || _starting) return;
+        playbackState.add(_buildPlaybackState(event));
+      },
+      // PlayerProvider handles the errors.
+      onError: (Object e) => debugPrint('[AudioHandler] player error: $e'),
+    );
 
     if (!kIsWeb && Platform.isAndroid) {
       androidPlaybackInfo.add(LocalAndroidPlaybackInfo());
     }
   }
 
+  bool _recovering = false;
+
+  /// Shows the song as buffering while its stream is brought back. The
+  /// player is idle meanwhile; publishing that would end the media service,
+  /// which Android does not let an app restart from the background.
+  void setRecovering(bool recovering, {Duration? position}) {
+    if (_recovering == recovering || _remotePlayback) {
+      _recovering = recovering;
+      return;
+    }
+    _recovering = recovering;
+    if (recovering) {
+      _pushBuffering(position: position);
+    } else {
+      _pushActualState();
+    }
+  }
+
+  Stopwatch? _sinceCommand;
+  String? _command;
+  int _presses = 0;
+
+  /// Times a command until the first sound, for problem reports.
+  void _timeCommand(String command) {
+    if (_sinceCommand != null) {
+      _presses++;
+      return;
+    }
+    _command = command;
+    _presses = 1;
+    _sinceCommand = Stopwatch()..start();
+  }
+
+  void _logFirstSound() {
+    final since = _sinceCommand;
+    if (since == null ||
+        !_player.playing ||
+        _player.processingState != ProcessingState.ready) {
+      return;
+    }
+    _sinceCommand = null;
+    debugPrint('[Start] $_command: first sound after '
+        '${since.elapsedMilliseconds} ms, $_presses press(es)');
+  }
+
+  final Completer<void>? _appReady;
+
+  Future<void> _waitForApp() => _appReady?.future ?? Future.value();
+
   void setAutoService(AndroidAutoService service) {
     _autoService = service;
+    if (_appReady?.isCompleted == false) _appReady!.complete();
   }
 
   bool get isMirroringLocalState => _localStateSub != null;
@@ -141,14 +213,78 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     _localStateSub = null;
   }
 
-  @override
-  Future<void> play() => onPlay?.call() ?? _player.play();
+  /// Set until something is asked to play, and by [stop].
+  bool _stopped = true;
+
+  /// A song was asked for and is not heard yet.
+  bool _starting = false;
+  int _startRun = 0;
+
+  /// Runs [command], which starts a song, and shows the song as playing
+  /// right away. Android lets a background app start its media service just
+  /// after a command from the car, not once the song has loaded, and
+  /// Android 17 silences an app that plays without that service.
+  Future<void> _start(String name, Future<void> Function() command) async {
+    final run = ++_startRun;
+    _stopped = false;
+    if (!_remotePlayback && !_player.playing) {
+      _timeCommand(name);
+      _starting = true;
+      _pushBuffering();
+    }
+    try {
+      await _waitForApp();
+      if (run != _startRun) return;
+      await command();
+    } catch (e, st) {
+      debugPrint('[AudioHandler] $name error: $e\n$st');
+    } finally {
+      if (run == _startRun) {
+        _starting = false;
+        _pushActualState();
+      }
+    }
+  }
+
+  void _endStart() {
+    _startRun++;
+    _starting = false;
+  }
+
+  /// Keeps the media service while a song gets ready.
+  void markActive() => _stopped = false;
+
+  /// The queue is gone: the media service may end.
+  void markStopped() {
+    _endStart();
+    _stopped = true;
+  }
 
   @override
-  Future<void> pause() => onPause?.call() ?? _player.pause();
+  Future<void> play() =>
+      _start('play', () => onPlay?.call() ?? _player.play());
+
+  Future<void> Function()? onPrepare;
+
+  @override
+  Future<void> prepare() async {
+    await _waitForApp();
+    await onPrepare?.call();
+  }
+
+  @override
+  Future<void> pause() async {
+    final wasStarting = _starting;
+    _sinceCommand = null;
+    _endStart();
+    await _waitForApp();
+    await (onPause?.call() ?? _player.pause());
+    if (wasStarting) _pushActualState();
+  }
 
   @override
   Future<void> stop() async {
+    markStopped();
     await (onStop?.call() ?? _player.stop());
     await super.stop();
   }
@@ -160,10 +296,16 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> skipToNext() => onSkipNext?.call() ?? Future.value();
+  Future<void> skipToNext() async {
+    await _waitForApp();
+    await onSkipNext?.call();
+  }
 
   @override
-  Future<void> skipToPrevious() => onSkipPrevious?.call() ?? Future.value();
+  Future<void> skipToPrevious() async {
+    await _waitForApp();
+    await onSkipPrevious?.call();
+  }
 
   @override
   Future<void> seek(Duration position) =>
@@ -177,8 +319,17 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
       case MediaButton.previous:
         await skipToPrevious();
       case MediaButton.media:
-        await (onTogglePlayPause?.call() ??
-            (_player.playing ? _player.pause() : _player.play()));
+        // A car's Play key arrives here too, as if it were Play/Pause: while
+        // a song starts, pressing it again must not pause the song.
+        if (_starting) {
+          _timeCommand('media button');
+          return;
+        }
+        if (playbackState.value.playing) {
+          await pause();
+        } else {
+          await play();
+        }
     }
   }
 
@@ -187,6 +338,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     String parentMediaId, [
     Map<String, dynamic>? options,
   ]) async {
+    await _waitForApp();
     final service = _autoService;
     if (service == null) return const [];
     try {
@@ -229,6 +381,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     String query, [
     Map<String, dynamic>? extras,
   ]) async {
+    await _waitForApp();
     final service = _autoService;
     if (service == null) return const [];
     try {
@@ -244,13 +397,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     String mediaId, [
     Map<String, dynamic>? extras,
   ]) async {
-    _pushLoadingState();
-    try {
-      await _autoService?.playFromMediaId(mediaId);
-    } catch (e, st) {
-      debugPrint('[AudioHandler] playFromMediaId($mediaId) error: $e\n$st');
-      _pushIdleState();
-    }
+    await _start('playFromMediaId', () async => _autoService?.playFromMediaId(mediaId));
   }
 
   @override
@@ -258,23 +405,18 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     String query, [
     Map<String, dynamic>? extras,
   ]) async {
-    _pushLoadingState();
-    try {
-      await _autoService?.playFromSearch(query.trim());
-    } catch (e, st) {
-      debugPrint('[AudioHandler] playFromSearch("$query") error: $e\n$st');
-      _pushIdleState();
-    }
+    await _start('playFromSearch', () async => _autoService?.playFromSearch(query.trim()));
   }
 
-  void _pushLoadingState() {
+  void _pushBuffering({Duration? position}) {
     playbackState.add(
       playbackState.value.copyWith(
-        processingState: AudioProcessingState.loading,
-        playing: false,
+        processingState: AudioProcessingState.buffering,
+        playing: true,
+        updatePosition: position ?? playbackState.value.position,
         controls: const [
           MediaControl.skipToPrevious,
-          MediaControl.play,
+          MediaControl.pause,
           MediaControl.skipToNext,
         ],
         systemActions: const {
@@ -291,13 +433,11 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
-  void _pushIdleState() {
-    playbackState.add(
-      playbackState.value.copyWith(
-        processingState: AudioProcessingState.idle,
-        playing: false,
-      ),
-    );
+  /// Ends the loading state: a song that could not start would otherwise
+  /// show as loading for ever.
+  void _pushActualState() {
+    if (_remotePlayback || _recovering || _starting) return;
+    playbackState.add(_buildPlaybackState(_player.playbackEvent));
   }
 
   void setRemotePlayback({required bool isRemote, int volume = 50}) {
@@ -377,6 +517,9 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     required bool playing,
     required Duration position,
   }) {
+    // Another device plays: its state is the one to show.
+    _endStart();
+    _sinceCommand = null;
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
@@ -426,8 +569,15 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
         MediaAction.setRepeatMode,
       },
       androidCompactActionIndices: const [0, 1, 2],
-      processingState:
-          processingStateMap[_player.processingState] ?? AudioProcessingState.idle,
+      // Idle ends the media service, and just_audio is idle for a moment
+      // each time it loads songs.
+      processingState: !_stopped &&
+              _player.processingState == ProcessingState.idle
+          ? (_player.playing
+              ? AudioProcessingState.buffering
+              : AudioProcessingState.ready)
+          : processingStateMap[_player.processingState] ??
+              AudioProcessingState.idle,
       playing: _player.playing,
       updatePosition: _player.position,
       bufferedPosition: _player.bufferedPosition,
@@ -474,7 +624,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
 Future<MuslyAudioHandler> initAudioService() async {
   if (!kIsWeb && (Platform.isIOS || Platform.isAndroid || Platform.isMacOS)) {
     return AudioService.init(
-      builder: () => MuslyAudioHandler(),
+      builder: () => MuslyAudioHandler(waitForApp: true),
       config: AudioServiceConfig(
         androidNotificationChannelId: 'com.devid.musly.channel.audio',
         androidNotificationChannelName: 'Octave',

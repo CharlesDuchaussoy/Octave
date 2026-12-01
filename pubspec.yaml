@@ -58,6 +58,9 @@ dependencies:
   wakelock_plus: ^1.4.0
   flutter_secure_storage: ^10.3.1
 dependency_overrides:
+  # Modified for the keys of cars: see third_party/audio_service/OCTAVE.md.
+  audio_service:
+    path: third_party/audio_service
   ffi: ^2.1.4
 dev_dependencies:
   flutter_test:

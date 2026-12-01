@@ -55,11 +55,10 @@ void main() async {
   });
 
   if (!kIsWeb && Platform.isAndroid) {
-    try {
-      await FlutterDisplayMode.setHighRefreshRate();
-    } catch (e) {
+    // Needs the screen: there is none when the car starts the app.
+    FlutterDisplayMode.setHighRefreshRate().catchError((Object e) {
       debugPrint('Error enabling high refresh rate: $e');
-    }
+    });
   }
 
   try {
@@ -67,6 +66,12 @@ void main() async {
   } catch (e) {
     debugPrint('MediaKit init failed: $e');
   }
+
+  // First, and not awaited yet: a press of Play that starts the app waits
+  // for it, and Android lets the media service start for a few seconds only.
+  final audioHandlerReady = initAudioService();
+  // The error is the one of the await below.
+  audioHandlerReady.ignore();
 
   final storageService = StorageService();
 
@@ -155,7 +160,7 @@ void main() async {
     debugPrint('Failed to initialize player UI settings: $e');
   }
 
-  final audioHandler = await initAudioService();
+  final audioHandler = await audioHandlerReady;
 
   final transcodingService = TranscodingService();
 
