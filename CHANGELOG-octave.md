@@ -19,6 +19,11 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 - Le menu de la voiture s'affiche avec la bibliothèque du téléphone sans attendre le serveur, et une longue file s'affiche autour du titre en cours.
 - « Aléatoire » prépare 100 titres au lieu de toute la bibliothèque.
 - Les nombres de titres et d'albums du menu de la voiture sont en français (certains étaient en italien).
+- Les touches Lecture et Pause d'une voiture ou d'un casque Bluetooth font ce qu'elles disent : Lecture ne met plus en pause un titre déjà lancé, et Pause ne relance plus un titre en pause.
+- Un titre démarre dès qu'une demi-seconde de musique est reçue, au lieu de 2,5 secondes.
+- En Bluetooth seul, le titre à reprendre se charge aussi à la connexion de la voiture ou du casque, si Octave tourne déjà.
+- L'adresse locale du serveur est choisie de nouveau à chaque changement de réseau : en quittant la maison, Octave attendait un serveur injoignable.
+- Une recherche vocale qui démarre Octave lance bien un titre.
 - Le journal joint à un signalement donne le délai entre Lecture et le premier son.
 
 ### Windows

@@ -62,6 +62,9 @@ dependencies:
   sqflite_common_ffi: 2.3.7+1
   sqlite3: ^2.9.4
 dependency_overrides:
+  # Modified for the keys of cars: see third_party/audio_service/OCTAVE.md.
+  audio_service:
+    path: third_party/audio_service
   ffi: ^2.1.4
   # smtc_windows (Windows media keys) was generated with this exact version
   # and refuses to start with any other.

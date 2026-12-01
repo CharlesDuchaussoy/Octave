@@ -177,6 +177,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     } catch (_) {}
     _initializeAutoDj();
     _wireAudioHandlerCallbacks();
+    _subsonicService.onAddressChanged = onServerAddressChanged;
 
     _queueRestored = _restoreQueueState();
 
@@ -1204,6 +1205,41 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     await _prepareOnce();
   }
 
+  /// A car or a headset just connected: have the song ready for its Play
+  /// key. Over Bluetooth alone, nothing else announces the car.
+  @visibleForTesting
+  void onAudioDevicesAdded(Set<AudioDevice> devices) {
+    const types = {
+      AudioDeviceType.bluetoothA2dp,
+      AudioDeviceType.bluetoothLe,
+      AudioDeviceType.carAudio,
+      AudioDeviceType.usbAudio,
+      AudioDeviceType.wiredHeadset,
+      AudioDeviceType.wiredHeadphones,
+    };
+    if (!devices.any((d) => d.isOutput && types.contains(d.type))) return;
+    preparePlayback().catchError((Object e) {
+      debugPrint('[Player] song not ready for the new device: $e');
+    });
+  }
+
+  /// The songs loaded use an address of the server that no longer works,
+  /// for example the one at home. A song that plays goes on with what it
+  /// has, then is brought back; a paused one loads again before it plays.
+  @visibleForTesting
+  void onServerAddressChanged() {
+    if (_isPlaying ||
+        _startingUp ||
+        _isPlayingRadio ||
+        _isRenderingRemotely ||
+        _jukeboxService.enabled ||
+        _currentSong == null ||
+        _audioPlayer.audioSource == null) {
+      return;
+    }
+    _needsReload = true;
+  }
+
   /// Ends a recovery in progress, for a new command.
   void _cancelRecovery() {
     if (_recovery.active) _isLoading = false;
@@ -1310,6 +1346,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
           await _fadeOutAndPause();
         }
       });
+
+      session.devicesChangedEventStream.listen(
+          (event) => onAudioDevicesAdded(event.devicesAdded));
     } catch (e) {
       debugPrint('[Player] AudioSession configuration failed: $e');
     }
