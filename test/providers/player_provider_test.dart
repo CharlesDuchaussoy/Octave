@@ -347,6 +347,93 @@ void main() {
       expect(player.duration, const Duration(seconds: 200));
     });
 
+    group('shuffle', () {
+      final songs = [
+        for (var i = 0; i < 30; i++) Song(id: 's$i', title: 'S$i'),
+      ];
+      late _FakeAudioPlugin audio;
+      late PlayerProvider player;
+
+      setUp(() async {
+        audio = _FakeAudioPlugin()..install();
+        player = PlayerProvider(
+          _ReachableSubsonic(),
+          StorageService(),
+          FakeCastService(),
+          UpnpService(),
+          MuslyAudioHandler(),
+          JukeboxService(),
+          TranscodingService(),
+        );
+        // The saved mode is read when the player starts.
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+
+      tearDown(() async {
+        // The saved mode outlives a test.
+        player.toggleShuffle(forceValue: false);
+        await player.stop();
+        player.dispose();
+      });
+
+      List<String> order() => player.queue.map((s) => s.id).toList();
+
+      test('starts with the chosen song, the others in another order',
+          () async {
+        player.toggleShuffle(forceValue: true);
+        await player.playSong(songs[7], playlist: songs, startIndex: 7);
+        await until(() => audio.plays == 1 && audio.ready);
+
+        expect(player.currentIndex, 0);
+        expect(player.currentSong?.id, 's7');
+        expect(order().first, 's7');
+        expect(order(), unorderedEquals(songs.map((s) => s.id)));
+        expect(order().skip(1), isNot(orderedEquals(
+            songs.map((s) => s.id).where((id) => id != 's7'))));
+      });
+
+      test('Next plays the next song of the queue', () async {
+        player.toggleShuffle(forceValue: true);
+        await player.playSong(songs[7], playlist: songs, startIndex: 7);
+        await until(() => audio.plays == 1 && audio.ready);
+
+        await player.skipNext();
+        expect(audio.seeks.last['index'], 1);
+      });
+
+      test('a queue that is resumed keeps its order', () async {
+        player.toggleShuffle(forceValue: true);
+        await player.playSong(songs[7],
+            playlist: songs,
+            startIndex: 7,
+            initialPosition: const Duration(seconds: 30));
+        await until(() => audio.plays == 1 && audio.ready);
+
+        expect(player.currentIndex, 7);
+        expect(order(), songs.map((s) => s.id));
+      });
+
+      test('turned on during a song, it does not load that song again',
+          () async {
+        player.toggleShuffle(forceValue: false);
+        await player.playSong(songs[7], playlist: songs, startIndex: 7);
+        await until(() => audio.plays == 1 && audio.ready);
+
+        player.toggleShuffle(forceValue: true);
+        await until(() => audio.added.isNotEmpty);
+
+        expect(audio.loads.length, 1);
+        expect(order().first, 's7');
+        expect(player.currentIndex, 0);
+        // The player has the queue on screen, around the song it plays.
+        expect(audio.removed, [
+          [8, 30],
+          [0, 7]
+        ]);
+        expect(audio.added, [1, order().skip(1).toList()]);
+      });
+    });
+
     test('a pause ends the attempts to bring a stream back', () async {
       SharedPreferences.setMockInitialValues({
         'persistent_queue': '[{"id":"a","title":"A"}]',
@@ -522,6 +609,12 @@ class _FakeAudioPlugin {
   final loads = <Map<dynamic, dynamic>>[];
   int plays = 0;
 
+  /// Whether the app was told that the song is loaded.
+  bool ready = false;
+  final seeks = <Map<dynamic, dynamic>>[];
+  final removed = <List<int>>[];
+  final added = <Object>[];
+
   TestDefaultBinaryMessenger get _messenger =>
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -548,6 +641,23 @@ class _FakeAudioPlugin {
             return {'duration': 200000000};
           }
           if (call.method == 'play') plays++;
+          final arguments = call.arguments;
+          if (call.method == 'seek') seeks.add(arguments as Map);
+          if (call.method == 'concatenatingRemoveRange') {
+            removed.add([
+              arguments['startIndex'] as int,
+              arguments['endIndex'] as int,
+            ]);
+          }
+          if (call.method == 'concatenatingInsertAll') {
+            added.addAll([
+              arguments['index'] as int,
+              [
+                for (final child in arguments['children'] as List)
+                  Uri.parse(child['uri'] as String).pathSegments.last,
+              ],
+            ]);
+          }
           return <dynamic, dynamic>{};
         });
       }
@@ -567,7 +677,7 @@ class _FakeAudioPlugin {
           'duration': 200000000,
           'currentIndex': load['initialIndex'],
         }),
-        (_) {},
+        (_) => ready = true,
       );
 }
 

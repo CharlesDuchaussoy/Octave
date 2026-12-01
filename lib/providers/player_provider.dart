@@ -69,7 +69,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
   /// Set once the end of the current song has been handled.
   bool _completionHandled = false;
-  final List<String> _shuffleHistory = [];
   RepeatMode _repeatMode = RepeatMode.off;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
@@ -664,8 +663,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   bool get hasPrevious =>
       _queue.isNotEmpty &&
       (_currentIndex > 0 ||
-          _repeatMode == RepeatMode.all ||
-          (_shuffleEnabled && _shuffleHistory.isNotEmpty));
+          _repeatMode == RepeatMode.all);
   double get volume => _volume;
 
   RadioStation? get currentRadioStation => _currentRadioStation;
@@ -713,11 +711,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   Song? _getNextSongToPreload() {
     if (_queue.isEmpty || _currentIndex < 0) return null;
     if (_repeatMode == RepeatMode.one) return _currentSong;
-    if (_shuffleEnabled && _queue.length > 1) {
-      for (int i = 0; i < _queue.length; i++) {
-        if (i != _currentIndex) return _queue[i];
-      }
-    }
     if (_currentIndex < _queue.length - 1) {
       return _queue[_currentIndex + 1];
     }
@@ -1634,11 +1627,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         _currentIndex =
             startIndex ?? playlist.indexWhere((s) => s.id == song.id);
         if (_currentIndex == -1) _currentIndex = 0;
-        _shuffleHistory.clear();
+        // The queue on screen is the order played, and the song loaded ahead
+        // is the next one. A queue being resumed keeps its order.
+        if (_shuffleEnabled && !isSameQueue && initialPosition == null) {
+          _shuffleAroundCurrent();
+        }
       } else if (_queue.isEmpty || !_queue.any((s) => s.id == song.id)) {
         _queue = [song];
         _currentIndex = 0;
-        _shuffleHistory.clear();
       } else {
         _currentIndex = startIndex ?? _queue.indexWhere((s) => s.id == song.id);
       }
@@ -2273,15 +2269,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
 
     if (_concatenatingSource != null && !_isRenderingRemotely) {
-      if (_shuffleEnabled && _queue.length > 1) {
-        _shuffleHistory.add(_currentSong!.id);
-        if (_shuffleHistory.length > 50) _shuffleHistory.removeAt(0);
-        int next;
-        do {
-          next = Random().nextInt(_queue.length);
-        } while (next == _currentIndex);
-        await _seekToIndex(next);
-      } else if (_currentIndex < _queue.length - 1) {
+      if (_currentIndex < _queue.length - 1) {
         await _seekToIndex(_currentIndex + 1);
       } else if (_isRadioQueue || _autoDjService.isEnabled) {
         await _checkAndRefillAutoQueue();
@@ -2290,19 +2278,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         }
       } else if (_repeatMode == RepeatMode.all) {
         await _seekToIndex(0);
+      } else if (_shuffleEnabled && _queue.length > 1) {
+        await _seekToIndex(Random().nextInt(_queue.length - 1));
       }
       return;
     }
 
-    if (_shuffleEnabled && _queue.length > 1) {
-      _shuffleHistory.add(_currentSong!.id);
-      if (_shuffleHistory.length > 50) _shuffleHistory.removeAt(0);
-      int next;
-      do {
-        next = Random().nextInt(_queue.length);
-      } while (next == _currentIndex);
-      await skipToIndex(next);
-    } else if (_currentIndex < _queue.length - 1) {
+    if (_currentIndex < _queue.length - 1) {
       _checkAndRefillAutoQueue().catchError((_) {});
       await skipToIndex(_currentIndex + 1);
     } else if (_isRadioQueue || _autoDjService.isEnabled) {
@@ -2317,6 +2299,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       } else {
         await skipToIndex(0);
       }
+    } else if (_shuffleEnabled && _queue.length > 1) {
+      await skipToIndex(Random().nextInt(_queue.length - 1));
     }
   }
 
@@ -2366,14 +2350,6 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
 
     if (_concatenatingSource != null && !_isRenderingRemotely) {
-      if (_shuffleEnabled && _shuffleHistory.isNotEmpty) {
-        final prevId = _shuffleHistory.removeLast();
-        final prev = _queue.indexWhere((s) => s.id == prevId);
-        if (prev != -1) {
-          await _seekToIndex(prev);
-          return;
-        }
-      }
       if (_currentIndex > 0) {
         await _seekToIndex(_currentIndex - 1);
       } else if (_repeatMode == RepeatMode.all && _queue.isNotEmpty) {
@@ -2384,11 +2360,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       return;
     }
 
-    if (_shuffleEnabled && _shuffleHistory.isNotEmpty) {
-      final prevId = _shuffleHistory.removeLast();
-      final prev = _queue.indexWhere((s) => s.id == prevId);
-      if (prev != -1) await skipToIndex(prev);
-    } else if (_currentIndex > 0) {
+    if (_currentIndex > 0) {
       await skipToIndex(_currentIndex - 1);
     } else if (_repeatMode == RepeatMode.all && _queue.isNotEmpty) {
       if (_queue.length == 1) {
@@ -2414,25 +2386,42 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
   }
 
+  /// Puts the current song first and the others after it in a random order.
+  void _shuffleAroundCurrent() {
+    if (_currentIndex < 0 || _currentIndex >= _queue.length) return;
+    final current = _queue.removeAt(_currentIndex);
+    _queue.shuffle();
+    _queue.insert(0, current);
+    _currentIndex = 0;
+  }
+
   void toggleShuffle({bool? forceValue}) {
     _shuffleEnabled = forceValue ?? !_shuffleEnabled;
-    _shuffleHistory.clear();
     if (_shuffleEnabled && _queue.length > 1 && _currentSong != null) {
-      final currentSong = _currentSong!;
-      _queue.shuffle();
-      _queue.remove(currentSong);
-      _queue.insert(0, currentSong);
-      _currentIndex = 0;
-      if (_concatenatingSource != null) {
-        _buildAndSetConcatenatingSource(initialIndex: 0).catchError((e) {
-          debugPrint('Error rebuilding concatenating source after shuffle: $e');
-        });
-      }
+      final from = _currentIndex;
+      _shuffleAroundCurrent();
+      _replaceSongsAroundCurrent(from).catchError((e) {
+        debugPrint('Error reordering the songs after shuffle: $e');
+      });
       _saveQueueState();
     }
     _storageService.saveShuffleMode(_shuffleEnabled);
     notifyListeners();
     _updateAllServices();
+  }
+
+  /// Gives the player the new order of the queue without loading the current
+  /// song again: it goes on where it is. [from] is where that song was.
+  Future<void> _replaceSongsAroundCurrent(int from) async {
+    final source = _concatenatingSource;
+    if (source == null || from < 0 || from >= source.length) return;
+    final others =
+        await Future.wait(_queue.skip(1).map(_buildAudioSourceForSong));
+    if (from + 1 < source.length) {
+      await source.removeRange(from + 1, source.length);
+    }
+    if (from > 0) await source.removeRange(0, from);
+    await source.addAll(others);
   }
 
   void setRepeatModeIndex(int? idx) {
