@@ -18,7 +18,7 @@ Développé par [Charles Duchaussoy](https://github.com/CharlesDuchaussoy), à p
 ---
 
 > [!NOTE]
-> **Octave est en préparation.** Aucune version n'est encore publiée : la première sera la 1.0.0.
+> La version **1.0.0** est [publiée](https://github.com/CharlesDuchaussoy/Octave/releases) depuis le 29 octobre 2026. Elle est faite pour Android. La version Windows de la 1.0.0 ne marche pas : le correctif sort avec la prochaine version.
 
 ## Sommaire
 
@@ -52,13 +52,15 @@ Fait :
 - Intégration d'Octo : mix du serveur, rapports de lecture, reprise sur un autre appareil, synchronisation légère de la bibliothèque.
 - Lecture plus sûre : les causes connues de la double lecture sont retirées.
 - Vérification de toutes les fonctions de base sur l'APK signé (27 octobre 2026).
+- Première version, 1.0.0, compilée par GitHub Actions et publiée le 29 octobre 2026.
 
 En cours :
 
-- Première version, 1.0.0 : la compilation automatique (GitHub Actions) et les mises à jour depuis l'app sont prêtes, à essayer avec elle.
+- Android Auto : un lancement plus rapide en voiture.
 - Nouveau moteur de lecture, avec les titres suivants préchargés.
 - Signaler un problème depuis l'app : le formulaire est prêt, la réception par notre serveur arrive.
-- Versions Windows et Linux, compilées à chaque version mais pas encore essayées.
+- Version Windows : le son, le temps de lecture et la bibliothèque sont corrigés pour la prochaine version.
+- Version Linux, compilée à chaque version mais pas encore essayée.
 
 Le détail est dans [CHANGELOG-octave.md](CHANGELOG-octave.md).
 
@@ -90,7 +92,7 @@ Propres à Octave :
 | Plateforme | État |
 |---|---|
 | **Android** | Priorité : c'est la version distribuée en premier |
-| **Windows** | Installateur compilé à chaque version, pas encore essayé |
+| **Windows** | Installateur compilé à chaque version ; attendre la version qui suit la 1.0.0 |
 | **Linux** | Archive compilée à chaque version, avec un script d'installation |
 | iOS, macOS | Non distribuées : il faudrait un compte développeur Apple payant |
 
@@ -160,7 +162,7 @@ Octave n'est pas distribué sur iPhone (il faudrait un compte développeur Apple
 
 ## Installation
 
-Les versions seront publiées dans la page [**Releases**](https://github.com/CharlesDuchaussoy/Octave/releases).
+Les versions sont publiées dans la page [**Releases**](https://github.com/CharlesDuchaussoy/Octave/releases).
 
 ### Android
 
@@ -172,7 +174,7 @@ Octave s'installe à côté de Musly sans le remplacer, puis se met à jour tout
 
 ### Windows
 
-Télécharge `octave-<version>-windows-setup.exe` et lance-le.
+Télécharge `octave-<version>-windows-setup.exe` et lance-le. La version Windows de la 1.0.0 ne marche pas : prends une version plus récente.
 
 ### Linux
 
