@@ -1221,6 +1221,24 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     await _prepareOnce();
   }
 
+  /// A car or a headset just connected: have the song ready for its Play
+  /// key. Over Bluetooth alone, nothing else announces the car.
+  @visibleForTesting
+  void onAudioDevicesAdded(Set<AudioDevice> devices) {
+    const types = {
+      AudioDeviceType.bluetoothA2dp,
+      AudioDeviceType.bluetoothLe,
+      AudioDeviceType.carAudio,
+      AudioDeviceType.usbAudio,
+      AudioDeviceType.wiredHeadset,
+      AudioDeviceType.wiredHeadphones,
+    };
+    if (!devices.any((d) => d.isOutput && types.contains(d.type))) return;
+    preparePlayback().catchError((Object e) {
+      debugPrint('[Player] song not ready for the new device: $e');
+    });
+  }
+
   /// Ends a recovery in progress, for a new command.
   void _cancelRecovery() {
     if (_recovery.active) _isLoading = false;
@@ -1327,6 +1345,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
           await _fadeOutAndPause();
         }
       });
+
+      session.devicesChangedEventStream.listen(
+          (event) => onAudioDevicesAdded(event.devicesAdded));
     } catch (e) {
       debugPrint('[Player] AudioSession configuration failed: $e');
     }

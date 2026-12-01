@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -207,6 +208,53 @@ void main() {
       await player.preparePlayback();
       expect(audio.loads.length, 1);
       expect(audio.plays, 0);
+      expect(player.isPlaying, isFalse);
+
+      await player.play();
+      await until(() => audio.plays == 1);
+      expect(audio.loads.length, 1);
+    });
+
+    test('a car that connects over Bluetooth gets the song ready', () async {
+      SharedPreferences.setMockInitialValues({
+        'persistent_queue': '[{"id":"a","title":"A"}]',
+        'persistent_queue_index': 0,
+        'persistent_queue_song_id': 'a',
+      });
+      final audio = _FakeAudioPlugin()..install();
+      final player = PlayerProvider(
+        _ReachableSubsonic(),
+        StorageService(),
+        FakeCastService(),
+        UpnpService(),
+        MuslyAudioHandler(),
+        JukeboxService(),
+        TranscodingService(),
+      );
+      addTearDown(() async {
+        await player.stop();
+        player.dispose();
+      });
+      await until(() => player.currentSong != null);
+      AudioDevice device(AudioDeviceType type, {bool isOutput = true}) =>
+          AudioDevice(
+            id: '1',
+            name: 'Car',
+            isInput: !isOutput,
+            isOutput: isOutput,
+            type: type,
+          );
+
+      player.onAudioDevicesAdded({
+        device(AudioDeviceType.builtInSpeaker),
+        device(AudioDeviceType.bluetoothSco, isOutput: false),
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(audio.loads, isEmpty, reason: 'the phone itself');
+
+      player.onAudioDevicesAdded({device(AudioDeviceType.bluetoothA2dp)});
+      await until(() => audio.loads.length == 1);
+      expect(audio.plays, 0, reason: 'ready, but not played by itself');
       expect(player.isPlaying, isFalse);
 
       await player.play();

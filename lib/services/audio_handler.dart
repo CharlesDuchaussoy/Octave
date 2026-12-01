@@ -14,6 +14,14 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer _player = AudioPlayer(
     handleAudioSessionActivation: false,
     handleInterruptions: false,
+    audioLoadConfiguration: const AudioLoadConfiguration(
+      // By default a song starts once 2.5 seconds of it are there, which is
+      // long on a car's mobile network.
+      androidLoadControl: AndroidLoadControl(
+        bufferForPlaybackDuration: Duration(milliseconds: 500),
+        bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2500),
+      ),
+    ),
   );
   static const _pitchChannel = MethodChannel('com.devid.musly/pitch');
 
