@@ -140,7 +140,7 @@ class ReleaseInfo {
 }
 
 class UpdateService {
-  static const String currentVersion = '1.0.0';
+  static const String currentVersion = '1.0.1';
 
   static const String _apiUrl =
       'https://api.github.com/repos/CharlesDuchaussoy/Octave/releases/latest';
