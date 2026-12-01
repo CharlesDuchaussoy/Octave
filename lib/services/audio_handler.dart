@@ -17,7 +17,11 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     audioLoadConfiguration: const AudioLoadConfiguration(
       // By default a song starts once 2.5 seconds of it are there, which is
       // long on a car's mobile network.
+      // It then keeps 50 seconds ahead: a short tunnel, and the next song only
+      // at the end of this one. The player still stops at about 13 MB.
       androidLoadControl: AndroidLoadControl(
+        minBufferDuration: Duration(minutes: 3),
+        maxBufferDuration: Duration(minutes: 3),
         bufferForPlaybackDuration: Duration(milliseconds: 500),
         bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2500),
       ),

@@ -25,6 +25,7 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 - L'adresse locale du serveur est choisie de nouveau à chaque changement de réseau : en quittant la maison, Octave attendait un serveur injoignable.
 - Une recherche vocale qui démarre Octave lance bien un titre.
 - Le journal joint à un signalement donne le délai entre Lecture et le premier son.
+- Octave garde jusqu'à 3 minutes de musique d'avance au lieu de 50 secondes, titre suivant compris : un tunnel s'entend moins et « Suivant » est prêt plus tôt.
 - En lecture aléatoire, « Suivant » joue le titre suivant de la file, déjà préparé, au lieu d'en tirer un autre au hasard ; une liste lancée en aléatoire se suit dans cet ordre, et activer l'aléatoire pendant un titre ne le relance plus au début.
 
 ### Windows
