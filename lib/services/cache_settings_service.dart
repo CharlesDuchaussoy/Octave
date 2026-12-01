@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../octave/playback/song_cache.dart';
 import 'bpm_analyzer_service.dart';
 
 class CacheSettingsService {
@@ -79,6 +80,17 @@ class CacheSettingsService {
     int total = 0;
     try {
       final tempDir = await getTemporaryDirectory();
+      final songs = Directory('${tempDir.path}/${SongCache.folder}');
+      if (songs.existsSync()) {
+        await for (final entity
+            in songs.list(recursive: true, followLinks: false)) {
+          if (entity is File) {
+            try {
+              total += await entity.length();
+            } catch (_) {}
+          }
+        }
+      }
       final ytCacheDir = Directory('${tempDir.path}/musly_yt_cache');
       if (ytCacheDir.existsSync()) {
         await for (final entity
@@ -142,6 +154,7 @@ class CacheSettingsService {
   }
 
   Future<void> clearAudioCache() async {
+    await SongCache.clear();
     try {
       final tempDir = await getTemporaryDirectory();
       final ytCacheDir = Directory('${tempDir.path}/musly_yt_cache');

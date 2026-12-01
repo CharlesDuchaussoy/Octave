@@ -34,6 +34,7 @@ import '../providers/library_provider.dart';
 
 import '../services/android_auto_service.dart';
 import '../octave/cast/cast_queue.dart';
+import '../octave/playback/song_cache.dart';
 import '../octave/playback/playback_recovery.dart';
 import '../octave/server/playback_reporter.dart';
 import '../octave/server/queue_handoff.dart';
@@ -2696,7 +2697,21 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     final url = _subsonicService.getStreamUrl(song.id,
         maxBitRate: _transcodingService.streamBitRate,
         format: _transcodingService.streamFormat);
-    return AudioSource.uri(Uri.parse(url), tag: song.id);
+    return AudioSource.uri(Uri.parse(_kept(url, song)), tag: song.id);
+  }
+
+  /// [url] marked so that an Android phone keeps the song it streams.
+  String _kept(String url, Song song) {
+    final config = _subsonicService.config;
+    return SongCache.mark(
+      url,
+      song: song,
+      account: config == null
+          ? null
+          : '${config.normalizedUrl}\n${config.username}',
+      bitRate: _transcodingService.streamBitRate,
+      format: _transcodingService.streamFormat,
+    );
   }
 
   Future<void> _buildAndSetConcatenatingSource({

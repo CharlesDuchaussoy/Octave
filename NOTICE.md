@@ -38,7 +38,7 @@ Octave n'est ni affilié à Musly ni approuvé par ses auteurs. Le nom « Musly 
 
 Octave utilise, comme Musly, des bibliothèques Flutter et Dart sous leurs propres licences (MIT, BSD, Apache 2.0…). Leur liste exacte est dans `pubspec.yaml` et `pubspec.lock`, et leurs licences sont affichées dans l'app (Paramètres, À propos, licences).
 
-Une copie modifiée de **audio_service** (Ryan Heise et contributeurs, licence MIT) est dans `third_party/audio_service` ; `OCTAVE.md` y décrit les modifications.
+Une copie modifiée de **audio_service** et une de **just_audio** (Ryan Heise et contributeurs, licence MIT) sont dans `third_party/audio_service` et `third_party/just_audio` ; `OCTAVE.md` y décrit les modifications.
 
 La police **Inter** (The Inter Project Authors) est intégrée à l'app sous licence SIL Open Font License 1.1, dont le texte est dans `assets/fonts/inter/OFL.txt`.
 

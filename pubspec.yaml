@@ -65,6 +65,9 @@ dependency_overrides:
   # Modified for the keys of cars: see third_party/audio_service/OCTAVE.md.
   audio_service:
     path: third_party/audio_service
+  # Keeps songs on the phone: see third_party/just_audio/OCTAVE.md.
+  just_audio:
+    path: third_party/just_audio
   ffi: ^2.1.4
   # smtc_windows (Windows media keys) was generated with this exact version
   # and refuses to start with any other.
