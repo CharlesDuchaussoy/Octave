@@ -2,7 +2,7 @@
 
 Ce fichier liste les modifications d'Octave par rapport à [Musly](https://github.com/dddevid/Musly). Le journal de Musly lui-même est dans [CHANGELOG.md](CHANGELOG.md).
 
-## 1.0.1 — en préparation
+## 1.0.1 — 1er décembre 2026
 
 ### Android Auto et lecture
 
