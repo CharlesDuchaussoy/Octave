@@ -4,6 +4,11 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Android Auto
+
+- Un titre qui ne démarre pas cesse de réessayer au bout d'une minute, au lieu de dix, et un titre qui met plus de 30 secondes à se charger est relancé. En voiture, Lecture ne reste plus des minutes en silence : un nouvel appui relance le titre.
+- Le journal de l'app note chaque étape du démarrage d'un titre, pour trouver ce qui reste lent en voiture.
+
 ### Lecture
 
 - La position dans le titre est enregistrée toutes les 5 secondes pendant la lecture. Si Android ferme Octave, écran éteint, le titre reprend à quelques secondes près au lieu de repartir du début.

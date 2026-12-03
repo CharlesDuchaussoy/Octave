@@ -1143,7 +1143,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _audioHandler.setRecovering(true, position: _position);
     // just_audio goes on with the next song by itself: keep it silent.
     _audioPlayer.pause().catchError((_) {});
-    _recovery.start(song.id, _position).catchError((Object e) {
+    _recovery
+        .start(song.id, _position,
+            limit: starting ? _startRecoveryLimit : null)
+        .catchError((Object e) {
       debugPrint('[Player] recovery failed: $e');
       _endRecovery();
     });
@@ -2740,23 +2743,43 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     );
   }
 
+  /// A song that never started stops retrying after this: in the car, Play
+  /// could otherwise wait up to [PlaybackRecovery.maxWait] in silence.
+  static const _startRecoveryLimit = Duration(seconds: 60);
+
+  /// A load that takes longer than this counts as a failed stream, so the
+  /// recovery takes over instead of waiting without end.
+  static const _loadTimeout = Duration(seconds: 30);
+
   Future<void> _buildAndSetConcatenatingSource({
     required int initialIndex,
     Duration? initialPosition,
   }) async {
+    final watch = Stopwatch()..start();
     // Addresses need the server, the quality settings and the downloads.
     await _subsonicService.startup;
+    debugPrint('[Start] server ready after ${watch.elapsedMilliseconds} ms');
     await _transcodingService.ready;
     await _offlineReady;
+    debugPrint('[Start] downloads known after ${watch.elapsedMilliseconds} ms');
     final children = await Future.wait(_queue.map(_buildAudioSourceForSong));
     _concatenatingSource = ConcatenatingAudioSource(children: children);
-    await _audioPlayer.setAudioSource(
+    debugPrint('[Start] loading song ${initialIndex + 1}/${children.length} '
+        'at ${initialPosition ?? Duration.zero}, '
+        'bitrate ${_transcodingService.streamBitRate ?? "original"}');
+    await _audioPlayer
+        .setAudioSource(
       _concatenatingSource!,
       initialIndex: initialIndex,
       // Loading at the start and seeking after would download twice.
       initialPosition: initialPosition,
       preload: true,
-    );
+    )
+        .timeout(_loadTimeout, onTimeout: () {
+      debugPrint('[Start] load timed out after ${watch.elapsedMilliseconds} ms');
+      throw PlayerException(0, 'Load timed out');
+    });
+    debugPrint('[Start] song loaded after ${watch.elapsedMilliseconds} ms');
     _needsReload = false;
     _audioHandler.setRecovering(false);
   }
