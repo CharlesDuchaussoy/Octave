@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'dart:io';
 import 'dart:async';
 import 'package:window_manager/window_manager.dart';
+import 'octave/desktop/window_bar.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 
@@ -92,6 +93,7 @@ void main() async {
         await windowManager.focus();
         if (hideTitlebar) {
           await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
+          windowTitleBarHidden.value = true;
         }
       });
     } catch (e) {
