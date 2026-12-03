@@ -4,6 +4,10 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Lecture
+
+- La position dans le titre est enregistrée toutes les 5 secondes pendant la lecture. Si Android ferme Octave, écran éteint, le titre reprend à quelques secondes près au lieu de repartir du début.
+
 ### Textes
 
 - Les messages ne parlent plus du « téléphone » sur un ordinateur : ils disent « cet appareil » (téléchargements, fichiers locaux, langue, enceintes, premiers réglages).

@@ -36,6 +36,7 @@ import '../services/android_auto_service.dart';
 import '../octave/cast/cast_queue.dart';
 import '../octave/playback/song_cache.dart';
 import '../octave/playback/playback_recovery.dart';
+import '../octave/playback/position_checkpoint.dart';
 import '../octave/server/playback_reporter.dart';
 import '../octave/server/queue_handoff.dart';
 import '../octave/cast/cast_stream.dart';
@@ -237,6 +238,24 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _persistDebounceTimer = Timer(const Duration(milliseconds: 200), () async {
       await _saveQueueStateImmediate();
     });
+  }
+
+  final PositionCheckpoint _checkpoint = PositionCheckpoint();
+
+  /// Saves only where the current song is, every few seconds of playback,
+  /// so a song cut by Android resumes near its place (see
+  /// [PositionCheckpoint]). The queue itself is saved on its changes.
+  Future<void> _savePosition() async {
+    try {
+      _prefs ??= await SharedPreferences.getInstance();
+      final song = _currentSong;
+      if (_prefs == null || song == null) return;
+      await _prefs!.setInt(_keyQueueIndex, _currentIndex);
+      await _prefs!.setString(_keyQueueSongId, song.id);
+      await _prefs!.setInt(_keyQueuePosition, _position.inMilliseconds);
+    } catch (e) {
+      debugPrint('Error saving position: $e');
+    }
   }
 
   Future<void> _saveQueueStateImmediate() async {
@@ -1010,6 +1029,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         if (_audioPlayer.audioSource == null) return;
 
         _position = position;
+        final song = _currentSong;
+        if (song != null &&
+            !_isPlayingRadio &&
+            _queue.isNotEmpty &&
+            _checkpoint.due(song.id, position)) {
+          _savePosition();
+        }
         _recovery.progressed(_currentSong?.id ?? '', position);
         _positionController.add(position);
         _checkAndPreloadNextSong(position);
