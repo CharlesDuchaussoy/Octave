@@ -1667,6 +1667,21 @@ class AppLocalizationsRo extends AppLocalizations {
   String get sortDurationLongest => 'Duration (Longest first)';
 
   @override
+  String get playlistSortOrder => 'Playlist order';
+
+  @override
+  String get playlistSortReversed => 'Playlist order, reversed';
+
+  @override
+  String get sortByYearNewest => 'Year (newest first)';
+
+  @override
+  String get sortByYearOldest => 'Year (oldest first)';
+
+  @override
+  String get sortDurationShortest => 'Duration (shortest first)';
+
+  @override
   String get connectToServer => 'Connect to Server';
 
   @override
