@@ -2032,6 +2032,18 @@ abstract class AppLocalizations {
   /// **'Bitrate when on WiFi'**
   String get transcodingWifiQualitySubtitle;
 
+  /// Streaming quality label on a computer, where Wi-Fi and mobile data are not told apart
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get transcodingQuality;
+
+  /// Subtitle of the streaming quality on a computer
+  ///
+  /// In en, this message translates to:
+  /// **'Bitrate asked from the server'**
+  String get transcodingQualitySubtitle;
+
   /// Label for mobile data bitrate selector
   ///
   /// In en, this message translates to:
@@ -3063,6 +3075,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Duration (Longest first)'**
   String get sortDurationLongest;
+
+  /// Playlist sort option: the playlist's own order
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist order'**
+  String get playlistSortOrder;
+
+  /// Playlist sort option: the playlist's order, last song first
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist order, reversed'**
+  String get playlistSortReversed;
+
+  /// Sort option: release year, newest first
+  ///
+  /// In en, this message translates to:
+  /// **'Year (newest first)'**
+  String get sortByYearNewest;
+
+  /// Sort option: release year, oldest first
+  ///
+  /// In en, this message translates to:
+  /// **'Year (oldest first)'**
+  String get sortByYearOldest;
+
+  /// Sort option: shortest songs first
+  ///
+  /// In en, this message translates to:
+  /// **'Duration (shortest first)'**
+  String get sortDurationShortest;
 
   /// Connect to server option
   ///
