@@ -2721,8 +2721,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   /// could otherwise wait up to [PlaybackRecovery.maxWait] in silence.
   static const _startRecoveryLimit = Duration(seconds: 60);
 
-  /// A load that receives nothing for this long counts as a failed stream,
-  /// so the recovery takes over instead of waiting without end.
+  /// A load that takes longer than this counts as a failed stream, so the
+  /// recovery takes over instead of waiting without end.
   static const _loadTimeout = Duration(seconds: 30);
 
   Future<void> _buildAndSetConcatenatingSource({
