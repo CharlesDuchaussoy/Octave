@@ -4,6 +4,10 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Windows
+
+- Le panneau multimédia de Windows reçoit le titre et la pochette une seule fois par titre, et non plus chaque seconde. La pochette y vient du serveur, car Windows n'affiche pas un fichier local.
+
 ### Textes
 
 - Les messages ne parlent plus du « téléphone » sur un ordinateur : ils disent « cet appareil » (téléchargements, fichiers locaux, langue, enceintes, premiers réglages).
