@@ -73,6 +73,18 @@ void main() {
     expect(events.last, 'give up');
   });
 
+  test('a song that never started gives up after its own shorter limit',
+      () async {
+    reachable = List.filled(100000, false).toList();
+    final watch = Stopwatch()..start();
+
+    await recovery.start('a', Duration.zero,
+        limit: const Duration(milliseconds: 100));
+
+    expect(events, ['give up']);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+  });
+
   test('gives up after a long time without network', () async {
     reachable = List.filled(10000, false);
     reachable = reachable.toList();

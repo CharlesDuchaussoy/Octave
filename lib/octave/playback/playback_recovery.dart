@@ -49,8 +49,12 @@ class PlaybackRecovery {
   int _songFailures = 0;
   int _skips = 0;
 
-  Future<void> start(String songId, Duration position) async {
+  /// [limit] replaces [maxWait] for this run: a song that never started
+  /// gives up sooner, so the person (or the car) can try again.
+  Future<void> start(String songId, Duration position,
+      {Duration? limit}) async {
     if (_active) return;
+    final wait = limit ?? maxWait;
     _active = true;
     final run = ++_run;
     bool cancelled() => run != _run;
@@ -62,7 +66,7 @@ class PlaybackRecovery {
     _failedAt = position;
     final elapsed = Stopwatch()..start();
     try {
-      for (var attempt = 0; elapsed.elapsed < maxWait; attempt++) {
+      for (var attempt = 0; elapsed.elapsed < wait; attempt++) {
         await Future<void>.delayed(
             delays[attempt < delays.length ? attempt : delays.length - 1]);
         if (cancelled()) return;
