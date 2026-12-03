@@ -4,6 +4,10 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Lecture
+
+- La position dans le titre est enregistrée toutes les 5 secondes pendant la lecture. Si Android ferme Octave, écran éteint, le titre reprend à quelques secondes près au lieu de repartir du début.
+
 ### Playlists
 
 - Une playlist se trie par titre, artiste, album, année, ajouts récents ou durée, ou garde son ordre, à l'endroit ou à l'envers. « Tout lire » suit l'ordre affiché, et chaque playlist garde son tri sur l'appareil. La playlist n'est pas modifiée sur le serveur.
