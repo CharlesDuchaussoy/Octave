@@ -15,6 +15,7 @@ import 'package:musly/widgets/settings/settings_icon_badge.dart';
 
 import 'package:musly/services/crossfade_service.dart';
 import 'package:musly/octave/widgets/scroll_end_padding.dart';
+import '../../octave/platform.dart';
 
 class SettingsPlaybackTab extends StatefulWidget {
   const SettingsPlaybackTab({super.key});
@@ -417,59 +418,69 @@ class _SettingsPlaybackTabState extends State<SettingsPlaybackTab> {
               onChanged: (v) => ts.setEnabled(v),
             ),
             if (ts.enabled) ...[
-              const SettingsDivider(),
-              SettingsSwitchTile(
-                icon: Icons.auto_fix_high_rounded,
-                title: AppLocalizations.of(context)!.smartTranscoding,
-                subtitle: AppLocalizations.of(context)!.smartTranscodingSubtitle,
-                value: ts.smartEnabled,
-                onChanged: (v) => ts.setSmartEnabled(v),
-              ),
-              if (ts.smartEnabled)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          AppLocalizations.of(context)!
-                              .smartTranscodingDetectedNetwork,
-                          style: TextStyle(fontSize: 12, color: secondaryText),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      connectionBadge(),
-                      const Spacer(),
-                      Flexible(
-                        child: Text(
-                          AppLocalizations.of(context)!
-                              .smartTranscodingActiveBitrate(
-                            ts.getCurrentBitrate() != null
-                                ? '${ts.getCurrentBitrate()} kbps'
-                                : AppLocalizations.of(context)!
-                                    .transcodingFormatOriginal,
-                          ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: secondaryText,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                        ),
-                      ),
-                    ],
-                  ),
+              if (hasMobileData) ...[
+                const SettingsDivider(),
+                SettingsSwitchTile(
+                  icon: Icons.auto_fix_high_rounded,
+                  title: AppLocalizations.of(context)!.smartTranscoding,
+                  subtitle: AppLocalizations.of(context)!.smartTranscodingSubtitle,
+                  value: ts.smartEnabled,
+                  onChanged: (v) => ts.setSmartEnabled(v),
                 ),
+                if (ts.smartEnabled)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            AppLocalizations.of(context)!
+                                .smartTranscodingDetectedNetwork,
+                            style: TextStyle(fontSize: 12, color: secondaryText),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        connectionBadge(),
+                        const Spacer(),
+                        Flexible(
+                          child: Text(
+                            AppLocalizations.of(context)!
+                                .smartTranscodingActiveBitrate(
+                              ts.getCurrentBitrate() != null
+                                  ? '${ts.getCurrentBitrate()} kbps'
+                                  : AppLocalizations.of(context)!
+                                      .transcodingFormatOriginal,
+                            ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: secondaryText,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
               const SettingsDivider(),
               SettingsListTile(
-                leading: const Icon(Icons.wifi_rounded, size: 20),
-                title: AppLocalizations.of(context)!.transcodingWifiQuality,
-                subtitle: ts.smartEnabled
-                    ? AppLocalizations.of(context)!
-                        .transcodingWifiQualitySubtitleSmart
-                    : AppLocalizations.of(context)!
-                        .transcodingWifiQualitySubtitle,
+                leading: Icon(
+                  hasMobileData ? Icons.wifi_rounded : Icons.graphic_eq_rounded,
+                  size: 20,
+                ),
+                // A computer has one quality: no Wi-Fi or mobile data here.
+                title: hasMobileData
+                    ? AppLocalizations.of(context)!.transcodingWifiQuality
+                    : AppLocalizations.of(context)!.transcodingQuality,
+                subtitle: !hasMobileData
+                    ? AppLocalizations.of(context)!.transcodingQualitySubtitle
+                    : ts.smartEnabled
+                        ? AppLocalizations.of(context)!
+                            .transcodingWifiQualitySubtitleSmart
+                        : AppLocalizations.of(context)!
+                            .transcodingWifiQualitySubtitle,
                 trailing: DropdownButton<int>(
                   value: ts.wifiBitrate,
                   underline: const SizedBox(),
@@ -485,33 +496,35 @@ class _SettingsPlaybackTabState extends State<SettingsPlaybackTab> {
                   },
                 ),
               ),
-              const SettingsDivider(),
-              SettingsListTile(
-                leading: const Icon(
-                  Icons.signal_cellular_alt_rounded,
-                  size: 20,
+              if (hasMobileData) ...[
+                const SettingsDivider(),
+                SettingsListTile(
+                  leading: const Icon(
+                    Icons.signal_cellular_alt_rounded,
+                    size: 20,
+                  ),
+                  title: AppLocalizations.of(context)!.transcodingMobileQuality,
+                  subtitle: ts.smartEnabled
+                      ? AppLocalizations.of(context)!
+                          .transcodingMobileQualitySubtitleSmart
+                      : AppLocalizations.of(context)!
+                          .transcodingMobileQualitySubtitle,
+                  trailing: DropdownButton<int>(
+                    value: ts.mobileBitrate,
+                    underline: const SizedBox(),
+                    items: TranscodeBitrate.options.map((bitrate) {
+                      final label = bitrate == TranscodeBitrate.original
+                          ? AppLocalizations.of(context)!
+                              .transcodingBitrateOriginal
+                          : '$bitrate kbps';
+                      return DropdownMenuItem(value: bitrate, child: Text(label));
+                    }).toList(),
+                    onChanged: (v) {
+                      if (v != null) ts.setMobileBitrate(v);
+                    },
+                  ),
                 ),
-                title: AppLocalizations.of(context)!.transcodingMobileQuality,
-                subtitle: ts.smartEnabled
-                    ? AppLocalizations.of(context)!
-                        .transcodingMobileQualitySubtitleSmart
-                    : AppLocalizations.of(context)!
-                        .transcodingMobileQualitySubtitle,
-                trailing: DropdownButton<int>(
-                  value: ts.mobileBitrate,
-                  underline: const SizedBox(),
-                  items: TranscodeBitrate.options.map((bitrate) {
-                    final label = bitrate == TranscodeBitrate.original
-                        ? AppLocalizations.of(context)!
-                            .transcodingBitrateOriginal
-                        : '$bitrate kbps';
-                    return DropdownMenuItem(value: bitrate, child: Text(label));
-                  }).toList(),
-                  onChanged: (v) {
-                    if (v != null) ts.setMobileBitrate(v);
-                  },
-                ),
-              ),
+              ],
               const SettingsDivider(),
               SettingsListTile(
                 leading: const Icon(Icons.audio_file_rounded, size: 20),

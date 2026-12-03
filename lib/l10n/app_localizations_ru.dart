@@ -1079,6 +1079,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get transcodingWifiQualitySubtitle => 'Битрейт в сети Wi-Fi';
 
   @override
+  String get transcodingQuality => 'Quality';
+
+  @override
+  String get transcodingQualitySubtitle => 'Bitrate asked from the server';
+
+  @override
   String get transcodingMobileQuality => 'Качество при мобильной сети';
 
   @override

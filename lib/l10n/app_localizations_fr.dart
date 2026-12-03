@@ -1073,6 +1073,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get transcodingWifiQualitySubtitle => 'Débit en Wi-Fi';
 
   @override
+  String get transcodingQuality => 'Qualité';
+
+  @override
+  String get transcodingQualitySubtitle => 'Débit demandé au serveur';
+
+  @override
   String get transcodingMobileQuality => 'Qualité en données mobiles';
 
   @override

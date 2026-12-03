@@ -2032,6 +2032,18 @@ abstract class AppLocalizations {
   /// **'Bitrate when on WiFi'**
   String get transcodingWifiQualitySubtitle;
 
+  /// Streaming quality label on a computer, where Wi-Fi and mobile data are not told apart
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get transcodingQuality;
+
+  /// Subtitle of the streaming quality on a computer
+  ///
+  /// In en, this message translates to:
+  /// **'Bitrate asked from the server'**
+  String get transcodingQualitySubtitle;
+
   /// Label for mobile data bitrate selector
   ///
   /// In en, this message translates to:
