@@ -127,7 +127,22 @@ class OfflineService {
     await initialize();
   }
 
-  Future<void> initialize() async {
+  Future<void>? _initializing;
+
+  /// Reads the download folder and the saved lists. Calls made while a scan
+  /// runs share it: at a cold start (for example from the car) about five
+  /// callers asked at once, and each listed the whole folder.
+  Future<void> initialize() {
+    return _initializing ??= _initialize().whenComplete(() {
+      _initializing = null;
+    });
+  }
+
+  @visibleForTesting
+  int scans = 0;
+
+  Future<void> _initialize() async {
+    scans++;
     _prefs ??= await SharedPreferences.getInstance();
     final customPath = _prefs?.getString(_keyCustomDownloadPath);
     if (customPath != null &&

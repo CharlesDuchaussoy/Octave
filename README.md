@@ -228,7 +228,7 @@ git cherry-pick <commit>
 
 ## Licence et crédits
 
-Octave est développé par [Charles Duchaussoy](https://github.com/CharlesDuchaussoy). C'est une **œuvre dérivée de [Musly](https://github.com/dddevid/Musly)**, créé par [dddevid](https://github.com/dddevid) avec ses contributeurs : tout le mérite de l'application d'origine leur revient.
+Octave est développé par [Charles Duchaussoy](https://github.com/CharlesDuchaussoy). C'est une **version modifiée de [Musly](https://github.com/dddevid/Musly)**, une application créée par [dddevid](https://github.com/dddevid) avec ses contributeurs : tout le mérite de l'application d'origine leur revient.
 
 Octave est distribué sous la même licence que Musly : **[Creative Commons Attribution - Pas d'utilisation commerciale - Partage dans les mêmes conditions 4.0 International (CC BY-NC-SA 4.0)](LICENSE)**.
 
