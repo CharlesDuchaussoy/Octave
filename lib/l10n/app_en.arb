@@ -2099,6 +2099,16 @@
     "description": "Shuffle new selection tooltip"
   },
   "sortDurationLongest": "Duration (Longest first)",
+  "playlistSortOrder": "Playlist order",
+  "@playlistSortOrder": {"description": "Playlist sort option: the playlist's own order"},
+  "playlistSortReversed": "Playlist order, reversed",
+  "@playlistSortReversed": {"description": "Playlist sort option: the playlist's order, last song first"},
+  "sortByYearNewest": "Year (newest first)",
+  "@sortByYearNewest": {"description": "Sort option: release year, newest first"},
+  "sortByYearOldest": "Year (oldest first)",
+  "@sortByYearOldest": {"description": "Sort option: release year, oldest first"},
+  "sortDurationShortest": "Duration (shortest first)",
+  "@sortDurationShortest": {"description": "Sort option: shortest songs first"},
   "@sortDurationLongest": {
     "description": "Sort duration longest option"
   },

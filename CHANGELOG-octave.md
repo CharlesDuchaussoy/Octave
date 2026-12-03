@@ -4,6 +4,10 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Playlists
+
+- Une playlist se trie par titre, artiste, album, année, ajouts récents ou durée, ou garde son ordre, à l'endroit ou à l'envers. « Tout lire » suit l'ordre affiché, et chaque playlist garde son tri sur l'appareil. La playlist n'est pas modifiée sur le serveur.
+
 ### Textes
 
 - Les messages ne parlent plus du « téléphone » sur un ordinateur : ils disent « cet appareil » (téléchargements, fichiers locaux, langue, enceintes, premiers réglages).
