@@ -1073,6 +1073,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get transcodingWifiQualitySubtitle => 'Bitrate quando su WiFi';
 
   @override
+  String get transcodingQuality => 'Quality';
+
+  @override
+  String get transcodingQualitySubtitle => 'Bitrate asked from the server';
+
+  @override
   String get transcodingMobileQuality => 'Qualità Mobile';
 
   @override
@@ -1678,6 +1684,21 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get sortDurationLongest => 'Durata (Dal più lungo)';
+
+  @override
+  String get playlistSortOrder => 'Playlist order';
+
+  @override
+  String get playlistSortReversed => 'Playlist order, reversed';
+
+  @override
+  String get sortByYearNewest => 'Year (newest first)';
+
+  @override
+  String get sortByYearOldest => 'Year (oldest first)';
+
+  @override
+  String get sortDurationShortest => 'Duration (shortest first)';
 
   @override
   String get connectToServer => 'Connettiti al Server';

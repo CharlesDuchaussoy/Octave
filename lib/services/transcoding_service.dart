@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../octave/platform.dart';
 
 class TranscodeBitrate {
   static const int original = 0;
@@ -118,7 +119,9 @@ class TranscodingService extends ChangeNotifier {
     _enabled = prefs.getBool(_enabledKey) ?? false;
     _smartEnabled = prefs.getBool(_smartEnabledKey) ?? false;
     final connectionIndex = prefs.getInt(_connectionTypeKey) ?? 0;
-    _currentConnectionType = ConnectionType.values[connectionIndex];
+    _currentConnectionType = hasMobileData
+        ? ConnectionType.values[connectionIndex]
+        : ConnectionType.wifi;
 
     if (_smartEnabled) {
       await _initConnectivityWatcher();
@@ -129,16 +132,19 @@ class TranscodingService extends ChangeNotifier {
 
   Future<void> _initConnectivityWatcher() async {
     final result = await Connectivity().checkConnectivity();
-    _updateConnectionType(result);
+    updateConnectionType(result);
 
     _connectivitySub?.cancel();
     _connectivitySub =
-        Connectivity().onConnectivityChanged.listen(_updateConnectionType);
+        Connectivity().onConnectivityChanged.listen(updateConnectionType);
   }
 
-  void _updateConnectionType(List<ConnectivityResult> results) {
-    // A computer on a cable is not on mobile data.
-    final newType = results.contains(ConnectivityResult.wifi) ||
+  @visibleForTesting
+  void updateConnectionType(List<ConnectivityResult> results) {
+    // A computer is never on mobile data, whatever its network (cable, VPN,
+    // none reported).
+    final newType = !hasMobileData ||
+            results.contains(ConnectivityResult.wifi) ||
             results.contains(ConnectivityResult.ethernet)
         ? ConnectionType.wifi
         : ConnectionType.mobile;
