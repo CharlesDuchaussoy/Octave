@@ -653,7 +653,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
     _windowsService.updatePlaybackState(
       song: _currentSong!,
-      artworkUrl: artworkUrl,
+      // The media flyout of Windows needs the server address of the cover,
+      // not the cached file.
+      artworkUrl: !_currentSong!.isLocal && _currentSong!.coverArt != null
+          ? _subsonicService.getCoverArtUrl(_currentSong!.coverArt)
+          : artworkUrl,
       duration: effectiveDuration,
       position: _position,
       isPlaying: _isPlaying,

@@ -4,6 +4,10 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Windows
+
+- Le panneau multimédia de Windows reçoit le titre et la pochette une seule fois par titre, et non plus chaque seconde. La pochette y vient du serveur, car Windows n'affiche pas un fichier local.
+
 ### Démarrage
 
 - Au lancement, la reprise des téléchargements et la mise à jour de la bibliothèque attendent que le premier titre joue, ou 30 secondes au plus : en voiture, elles ne partagent plus la connexion avec ce titre.
