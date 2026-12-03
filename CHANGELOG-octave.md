@@ -9,6 +9,10 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 - Les messages ne parlent plus du « téléphone » sur un ordinateur : ils disent « cet appareil » (téléchargements, fichiers locaux, langue, enceintes, premiers réglages).
 - Les bulles d'aide et les boutons ne disent plus « touche pour… », qui n'a pas de sens à la souris.
 
+### Ordinateur
+
+- Sur Windows et Linux, la qualité « en données mobiles » et la qualité automatique selon le réseau ne sont plus proposées : un ordinateur a une seule qualité, dans les réglages comme au premier lancement. Elle n'est plus remplacée par la qualité mobile sur un réseau que le système ne reconnaît pas (VPN par exemple).
+
 ## 1.0.1 — 1er décembre 2026
 
 ### Android Auto et lecture

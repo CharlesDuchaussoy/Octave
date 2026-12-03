@@ -1073,6 +1073,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get transcodingWifiQualitySubtitle => 'Bitrate em WiFi';
 
   @override
+  String get transcodingQuality => 'Quality';
+
+  @override
+  String get transcodingQualitySubtitle => 'Bitrate asked from the server';
+
+  @override
   String get transcodingMobileQuality => 'Qualidade em Dados Móveis';
 
   @override

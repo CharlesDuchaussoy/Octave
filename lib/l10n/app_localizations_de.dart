@@ -1075,6 +1075,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get transcodingWifiQualitySubtitle => 'Bitrate when on WiFi';
 
   @override
+  String get transcodingQuality => 'Quality';
+
+  @override
+  String get transcodingQualitySubtitle => 'Bitrate asked from the server';
+
+  @override
   String get transcodingMobileQuality => 'Mobile Quality';
 
   @override

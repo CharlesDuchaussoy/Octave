@@ -1072,6 +1072,12 @@ class AppLocalizationsSv extends AppLocalizations {
       'Bithastighet vid användning av WiFi';
 
   @override
+  String get transcodingQuality => 'Quality';
+
+  @override
+  String get transcodingQualitySubtitle => 'Bitrate asked from the server';
+
+  @override
   String get transcodingMobileQuality => 'Mobildata Kvalité';
 
   @override

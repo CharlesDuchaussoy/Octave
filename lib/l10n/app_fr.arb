@@ -1095,6 +1095,14 @@
   "@transcodingWifiQualitySubtitle": {
     "description": "WiFi quality subtitle when smart mode is off"
   },
+  "transcodingQuality": "Qualité",
+  "@transcodingQuality": {
+    "description": "Streaming quality label on a computer, where Wi-Fi and mobile data are not told apart"
+  },
+  "transcodingQualitySubtitle": "Débit demandé au serveur",
+  "@transcodingQualitySubtitle": {
+    "description": "Subtitle of the streaming quality on a computer"
+  },
   "transcodingMobileQuality": "Qualité en données mobiles",
   "@transcodingMobileQuality": {
     "description": "Label for mobile data bitrate selector"
