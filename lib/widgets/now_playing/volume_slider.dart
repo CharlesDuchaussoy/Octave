@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:volume_controller/volume_controller.dart';
@@ -10,6 +11,15 @@ class VolumeSlider extends StatefulWidget {
   State<VolumeSlider> createState() => _VolumeSliderState();
 }
 
+/// On a phone the slider moves the phone volume, as its buttons do. On a
+/// computer it moves only Octave's volume: moving the Windows volume too
+/// lowered the sound twice, and changed it for every other app.
+@visibleForTesting
+bool get sliderMovesSystemVolume =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
 class _VolumeSliderState extends State<VolumeSlider> {
   bool _isDragging = false;
   double _dragValue = 0.0;
@@ -18,6 +28,7 @@ class _VolumeSliderState extends State<VolumeSlider> {
   @override
   void initState() {
     super.initState();
+    if (!sliderMovesSystemVolume) return;
     VolumeController.instance.showSystemUI = false;
     VolumeController.instance.getVolume().then((volume) {
       if (mounted) setState(() => _systemVolume = volume);
@@ -31,12 +42,12 @@ class _VolumeSliderState extends State<VolumeSlider> {
 
   @override
   void dispose() {
-    VolumeController.instance.removeListener();
+    if (sliderMovesSystemVolume) VolumeController.instance.removeListener();
     super.dispose();
   }
 
   void _onVolumeChanged(double val, PlayerProvider player) {
-    if (player.isRemotePlayback) {
+    if (player.isRemotePlayback || !sliderMovesSystemVolume) {
       player.setVolume(val);
     } else {
       VolumeController.instance.setVolume(val);
@@ -48,7 +59,8 @@ class _VolumeSliderState extends State<VolumeSlider> {
   Widget build(BuildContext context) {
     final player = context.watch<PlayerProvider>();
     final isRemote = player.isRemotePlayback;
-    final baseVolume = isRemote ? player.volume : _systemVolume;
+    final baseVolume =
+        isRemote || !sliderMovesSystemVolume ? player.volume : _systemVolume;
     final currentVolume = _isDragging ? _dragValue : baseVolume;
 
     return Row(

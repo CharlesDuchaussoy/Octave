@@ -1073,6 +1073,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get transcodingWifiQualitySubtitle => 'Débit en Wi-Fi';
 
   @override
+  String get transcodingQuality => 'Qualité';
+
+  @override
+  String get transcodingQualitySubtitle => 'Débit demandé au serveur';
+
+  @override
   String get transcodingMobileQuality => 'Qualité en données mobiles';
 
   @override
@@ -1672,6 +1678,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sortDurationLongest => 'Durée (plus longs d\'abord)';
+
+  @override
+  String get playlistSortOrder => 'Ordre de la playlist';
+
+  @override
+  String get playlistSortReversed => 'Ordre de la playlist, inversé';
+
+  @override
+  String get sortByYearNewest => 'Année (récents d\'abord)';
+
+  @override
+  String get sortByYearOldest => 'Année (anciens d\'abord)';
+
+  @override
+  String get sortDurationShortest => 'Durée (plus courts d\'abord)';
 
   @override
   String get connectToServer => 'Se connecter au serveur';
