@@ -33,6 +33,7 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 ### Ordinateur
 
 - Sur Windows et Linux, la qualité « en données mobiles » et la qualité automatique selon le réseau ne sont plus proposées : un ordinateur a une seule qualité, dans les réglages comme au premier lancement. Elle n'est plus remplacée par la qualité mobile sur un réseau que le système ne reconnaît pas (VPN par exemple).
+- Sur ordinateur, le curseur de volume de l'écran de lecture ne règle plus que le volume d'Octave, et non plus celui de tout l'ordinateur : le son ne baisse plus deux fois.
 
 ## 1.0.1 — 1er décembre 2026
 
