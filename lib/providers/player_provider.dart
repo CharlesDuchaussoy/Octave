@@ -36,6 +36,7 @@ import '../services/android_auto_service.dart';
 import '../octave/cast/cast_queue.dart';
 import '../octave/playback/song_cache.dart';
 import '../octave/playback/playback_recovery.dart';
+import '../octave/playback/quiet_start.dart';
 import '../octave/server/playback_reporter.dart';
 import '../octave/server/queue_handoff.dart';
 import '../octave/cast/cast_stream.dart';
@@ -935,7 +936,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     });
 
     _offlineReady = _offlineService.initialize().then((_) {
-      _offlineService.resumeIncompleteDownloads(_subsonicService);
+      // Not before the first song plays: they would share its bandwidth.
+      QuietStart.instance.done.then(
+          (_) => _offlineService.resumeIncompleteDownloads(_subsonicService));
     }).catchError((Object e) {
       debugPrint('[Player] downloads not loaded: $e');
     });
@@ -963,6 +966,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         if (wasPlaying != _isPlaying && !_reactivatingSession) {
           debugPrint(
               '[Player] ${_isPlaying ? 'â–¶ Playing' : 'â¸ Paused'} â€” "${_currentSong?.title ?? 'unknown'}" (${state.processingState.name})');
+        }
+
+        if (state.playing &&
+            state.processingState == ProcessingState.ready &&
+            !QuietStart.instance.isOpen) {
+          debugPrint('[Start] first sound: background work may start');
+          QuietStart.instance.open();
         }
 
         // The completed state can be emitted again (pause, audio focus):

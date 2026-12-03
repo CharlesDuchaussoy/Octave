@@ -4,6 +4,10 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Démarrage
+
+- Au lancement, la reprise des téléchargements et la mise à jour de la bibliothèque attendent que le premier titre joue, ou 30 secondes au plus : en voiture, elles ne partagent plus la connexion avec ce titre.
+
 ### Textes
 
 - Les messages ne parlent plus du « téléphone » sur un ordinateur : ils disent « cet appareil » (téléchargements, fichiers locaux, langue, enceintes, premiers réglages).
