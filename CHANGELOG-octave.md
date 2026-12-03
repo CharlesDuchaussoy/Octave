@@ -4,6 +4,10 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Windows
+
+- L'installateur fournit les fichiers Visual C++ dont Octave a besoin : l'app démarre aussi sur un PC où ils manquaient.
+
 ### Textes
 
 - Les messages ne parlent plus du « téléphone » sur un ordinateur : ils disent « cet appareil » (téléchargements, fichiers locaux, langue, enceintes, premiers réglages).
