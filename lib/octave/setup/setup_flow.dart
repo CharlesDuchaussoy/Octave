@@ -14,6 +14,7 @@ import '../../services/recommendation_service.dart';
 import '../../services/subsonic_service.dart';
 import '../../services/theme_service.dart';
 import '../../services/transcoding_service.dart';
+import '../platform.dart';
 import '../theme/octave_theme.dart';
 import '../server/taste_artists.dart';
 import '../widgets/appearance_controls.dart';
@@ -524,7 +525,8 @@ class _SetupFlowState extends State<SetupFlow> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SetupSectionLabel(l10n.setupQualityWifi),
+              // A computer has one quality: no Wi-Fi or mobile data groups.
+              if (hasMobileData) SetupSectionLabel(l10n.setupQualityWifi),
               for (final bitrate in const [
                 TranscodeBitrate.original,
                 TranscodeBitrate.kbps192,
@@ -533,17 +535,19 @@ class _SetupFlowState extends State<SetupFlow> {
                     selected: _wifiBitrate == bitrate,
                     recommended: bitrate == TranscodeBitrate.original,
                     onTap: () => setState(() => _wifiBitrate = bitrate)),
-              const SizedBox(height: 14),
-              SetupSectionLabel(l10n.setupQualityMobile),
-              for (final bitrate in const [
-                TranscodeBitrate.kbps128,
-                TranscodeBitrate.kbps192,
-                TranscodeBitrate.original,
-              ])
-                _qualityTile(l10n, bitrate,
-                    selected: _mobileBitrate == bitrate,
-                    recommended: bitrate == TranscodeBitrate.kbps192,
-                    onTap: () => setState(() => _mobileBitrate = bitrate)),
+              if (hasMobileData) ...[
+                const SizedBox(height: 14),
+                SetupSectionLabel(l10n.setupQualityMobile),
+                for (final bitrate in const [
+                  TranscodeBitrate.kbps128,
+                  TranscodeBitrate.kbps192,
+                  TranscodeBitrate.original,
+                ])
+                  _qualityTile(l10n, bitrate,
+                      selected: _mobileBitrate == bitrate,
+                      recommended: bitrate == TranscodeBitrate.kbps192,
+                      onTap: () => setState(() => _mobileBitrate = bitrate)),
+              ],
             ],
           ),
         );
@@ -625,8 +629,12 @@ class _SetupFlowState extends State<SetupFlow> {
       if (_steps.contains(SetupStep.artists))
         (l10n.setupSummaryArtists, '${_savedArtistIds.length}'),
       if (_steps.contains(SetupStep.quality)) ...[
-        (l10n.setupSummaryWifi, _qualityName(l10n, _wifiBitrate)),
-        (l10n.setupSummaryMobile, _qualityName(l10n, _mobileBitrate)),
+        (
+          hasMobileData ? l10n.setupSummaryWifi : l10n.setupQualityTitle,
+          _qualityName(l10n, _wifiBitrate),
+        ),
+        if (hasMobileData)
+          (l10n.setupSummaryMobile, _qualityName(l10n, _mobileBitrate)),
       ],
       if (_steps.contains(SetupStep.offline))
         (

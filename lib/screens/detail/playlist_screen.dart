@@ -14,6 +14,7 @@ import 'package:musly/utils/screen_helper.dart';
 import 'package:musly/octave/widgets/scroll_end_padding.dart';
 import 'package:musly/octave/widgets/play_button.dart';
 import 'package:musly/octave/covers/cover_editor_screen.dart';
+import 'package:musly/octave/playlist/playlist_sort.dart';
 
 class PlaylistScreen extends StatefulWidget {
   final String playlistId;
@@ -37,6 +38,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   bool _showSearch = false;
   String _searchQuery = '';
   final Set<int> _selectedIndices = {};
+  PlaylistSort _sort = PlaylistSort.playlist;
 
   bool _allDownloaded = false;
   bool _isQueued = false;
@@ -55,6 +57,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       }
     }
     _loadPlaylist();
+    PlaylistSortStore.load(widget.playlistId).then((sort) {
+      if (mounted && sort != _sort) setState(() => _sort = sort);
+    });
     OfflineService().downloadedPlaylistIds.addListener(_updateDownloadState);
     OfflineService().queuedPlaylistIds.addListener(_updateDownloadState);
   }
@@ -120,13 +125,33 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
 
-    var songs = List.from(_playlist!.songs!);
+    // Played in the order shown on screen.
+    var songs = sortPlaylist(_playlist!.songs!, _sort);
     if (shuffle) {
       songs.shuffle();
     }
 
-    playerProvider.playSong(songs.first, playlist: songs.cast(), startIndex: 0);
+    playerProvider.playSong(songs.first, playlist: songs, startIndex: 0);
   }
+
+  void _setSort(PlaylistSort sort) {
+    setState(() => _sort = sort);
+    PlaylistSortStore.save(widget.playlistId, sort);
+  }
+
+  String _sortLabel(AppLocalizations l10n, PlaylistSort sort) => switch (sort) {
+        PlaylistSort.playlist => l10n.playlistSortOrder,
+        PlaylistSort.playlistReversed => l10n.playlistSortReversed,
+        PlaylistSort.titleAsc => l10n.sortByTitleAZ,
+        PlaylistSort.titleDesc => l10n.sortByTitleZA,
+        PlaylistSort.artistAsc => l10n.sortByArtistAZ,
+        PlaylistSort.albumAsc => l10n.sortByAlbumAZ,
+        PlaylistSort.yearNewest => l10n.sortByYearNewest,
+        PlaylistSort.yearOldest => l10n.sortByYearOldest,
+        PlaylistSort.recentlyAdded => l10n.recentlyAdded,
+        PlaylistSort.durationLongest => l10n.sortDurationLongest,
+        PlaylistSort.durationShortest => l10n.sortDurationShortest,
+      };
 
   Future<void> _removeSongFromPlaylist(int index) async {
     final subsonicService = Provider.of<SubsonicService>(
@@ -718,6 +743,26 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                     });
                   },
                 ),
+                PopupMenuButton<PlaylistSort>(
+                  icon: Icon(
+                    Icons.sort_rounded,
+                    color: _sort == PlaylistSort.playlist
+                        ? null
+                        : context.octave.accent,
+                  ),
+                  tooltip: AppLocalizations.of(context)!.sortBy,
+                  initialValue: _sort,
+                  onSelected: _setSort,
+                  itemBuilder: (context) => [
+                    for (final sort in PlaylistSort.values)
+                      CheckedPopupMenuItem(
+                        value: sort,
+                        checked: sort == _sort,
+                        child: Text(
+                            _sortLabel(AppLocalizations.of(context)!, sort)),
+                      ),
+                  ],
+                ),
                 PopupMenuButton<String>(
                   icon: const Icon(CupertinoIcons.ellipsis_circle),
                   tooltip: AppLocalizations.of(context)!.moreOptions,
@@ -937,7 +982,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           else
             Builder(
               builder: (context) {
-                final allSongs = _playlist!.songs!;
+                final allSongs = sortPlaylist(_playlist!.songs!, _sort);
                 final displaySongs = _searchQuery.isEmpty
                     ? allSongs
                     : allSongs

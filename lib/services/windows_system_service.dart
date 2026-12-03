@@ -5,6 +5,7 @@ import 'package:smtc_windows/smtc_windows.dart';
 import 'package:windows_taskbar/windows_taskbar.dart';
 import 'package:local_notifier/local_notifier.dart';
 import '../models/song.dart';
+import '../octave/desktop/media_panel_info.dart';
 
 class WindowsSystemService {
   static final WindowsSystemService _instance =
@@ -84,6 +85,8 @@ class WindowsSystemService {
     }
   }
 
+  final MediaPanelInfo _panel = MediaPanelInfo();
+
   Future<void> updatePlaybackState({
     required Song? song,
     required bool isPlaying,
@@ -97,15 +100,24 @@ class WindowsSystemService {
           isPlaying ? PlaybackStatus.playing : PlaybackStatus.paused,
         );
 
-        if (song != null) {
-          await _smtc?.updateMetadata(
-            MusicMetadata(
-              title: song.title,
-              artist: song.artist ?? 'Unknown Artist',
-              album: song.album ?? 'Unknown Album',
-              thumbnail: artworkUrl,
-            ),
-          );
+        // Title and cover only when they change: sent at each position
+        // tick (every second), the media flyout reloaded its cover.
+        // Windows loads a cover only from a web address, not a file.
+        final thumbnail = MediaPanelInfo.thumbnail(artworkUrl);
+        if (song != null && _panel.changed(song.id, thumbnail)) {
+          try {
+            await _smtc?.updateMetadata(
+              MusicMetadata(
+                title: song.title,
+                artist: song.artist ?? 'Unknown Artist',
+                album: song.album ?? 'Unknown Album',
+                thumbnail: thumbnail,
+              ),
+            );
+          } catch (e) {
+            // A bad cover must not stop the timeline and taskbar below.
+            debugPrint('Error updating Windows media info: $e');
+          }
         }
 
         if (duration.inMilliseconds > 0) {
