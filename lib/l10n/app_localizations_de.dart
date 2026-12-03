@@ -1447,10 +1447,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get downloadPlaylist => 'Download playlist';
 
   @override
-  String get downloadedTapToRemove => 'Downloaded — tap to remove';
+  String get downloadedTapToRemove => 'Downloaded · remove download';
 
   @override
-  String get downloadingTapToCancel => 'Downloading — tap to cancel';
+  String get downloadingTapToCancel => 'Downloading · cancel';
 
   @override
   String get removeDownloadsTitle => 'Remove downloads?';
@@ -1517,7 +1517,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get readyToDiscoverTopSong => 'Ready to discover\nyour #1 song?';
 
   @override
-  String get tapToBegin => 'Tap to begin';
+  String get tapToBegin => 'Start';
 
   @override
   String get minutesListened => 'MINUTES LISTENED';
@@ -2105,7 +2105,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setupModeTitle => 'Light or dark';
 
   @override
-  String get setupModeBody => 'Automatic follows your phone\'s setting.';
+  String get setupModeBody => 'Automatic follows your device\'s setting.';
 
   @override
   String get setupModeAuto => 'Automatic';
@@ -2178,7 +2178,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setupOfflineYes => 'Download my liked songs';
 
   @override
-  String get setupOfflineYesDesc => 'Each song you like is saved on the phone.';
+  String get setupOfflineYesDesc =>
+      'Each song you like is saved on this device.';
 
   @override
   String get setupOfflineNo => 'I\'ll choose myself';
@@ -2751,8 +2752,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'The server took too long to answer. Check your connection.';
 
   @override
-  String get loginTapEnableSelfSigned =>
-      'Tap to allow self-signed certificates';
+  String get loginTapEnableSelfSigned => 'Allow self-signed certificates';
 
   @override
   String get loginClickEnableSelfSigned =>
@@ -2763,11 +2763,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get loginNoFilesSelected =>
-      'No file chosen. Tap \"Use phone files\" and choose your music.';
+      'No file chosen. Choose \"Use Local Files\", then your music.';
 
   @override
   String get localFilesDescription =>
-      'Play the audio files of this phone, without a server.';
+      'Play the audio files of this device, without a server.';
 
   @override
   String get loginInsecureHttp =>
@@ -2790,7 +2790,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectNoDevices =>
-      'No device found. Your phone and the speaker must be on the same Wi-Fi network, and the speaker must be on.';
+      'No device found. This device and the speaker must be on the same Wi-Fi network, and the speaker must be on.';
 
   @override
   String get customizeHome => 'Customize home';

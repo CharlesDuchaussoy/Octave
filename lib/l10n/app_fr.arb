@@ -35,7 +35,7 @@
   "agoMinutes": "il y a {count} min",
   "agoHours": "il y a {count} h",
   "agoDays": "{count, plural, =1{hier} other{il y a {count} jours}}",
-  "homeSectionPhoneMixes": "Mix faits sur le téléphone",
+  "homeSectionPhoneMixes": "Mix faits sur cet appareil",
   "madeForYou": "Pour toi",
   "@madeForYou": {
     "description": "Made for you section title"
@@ -355,7 +355,7 @@
   "@selectLanguage": {
     "description": "Language selection dialog title"
   },
-  "systemDefault": "Langue du téléphone",
+  "systemDefault": "Langue de l'appareil",
   "@systemDefault": {
     "description": "System default language option"
   },
@@ -463,7 +463,7 @@
     }
   },
   "downloadAllLibrary": "Télécharger toute la bibliothèque",
-  "downloadLibraryConfirm": "{count} titres vont être téléchargés sur ce téléphone. Cela peut prendre du temps et beaucoup de place.\n\nContinuer ?",
+  "downloadLibraryConfirm": "{count} titres vont être téléchargés sur cet appareil. Cela peut prendre du temps et beaucoup de place.\n\nContinuer ?",
   "@downloadLibraryConfirm": {
     "placeholders": {
       "count": {
@@ -537,7 +537,7 @@
     }
   },
   "removeDownload": "Supprimer le téléchargement",
-  "removeDownloadConfirm": "Retirer ce titre du téléphone ?",
+  "removeDownloadConfirm": "Retirer ce titre de cet appareil ?",
   "downloadRemoved": "Téléchargement supprimé",
   "downloadedTitle": "« {title} » téléchargé",
   "@downloadedTitle": {
@@ -769,7 +769,7 @@
   "@connect": {
     "description": "Login submit button label"
   },
-  "useLocalFiles": "Utiliser les fichiers du téléphone",
+  "useLocalFiles": "Utiliser les fichiers de l'appareil",
   "@useLocalFiles": {
     "description": "Button label to start local-files mode"
   },
@@ -781,7 +781,7 @@
   "@storagePermissionRequired": {
     "description": "Snackbar when storage permission is denied"
   },
-  "noMusicFilesFound": "Aucun fichier audio trouvé sur ce téléphone",
+  "noMusicFilesFound": "Aucun fichier audio trouvé sur cet appareil",
   "@noMusicFilesFound": {
     "description": "Snackbar when a local scan finds no audio files"
   },
@@ -818,7 +818,7 @@
   },
   "@_LYRICS": {},
   "@_BANNERS": {},
-  "localFilesModeBanner": "Mode fichiers du téléphone",
+  "localFilesModeBanner": "Mode fichiers de l'appareil",
   "@localFilesModeBanner": {
     "description": "Banner shown at the top of the screen in local-files mode"
   },
@@ -1215,7 +1215,7 @@
   "setupColorTitle": "Ta couleur",
   "setupColorBody": "Elle colore toute l'app. Le bleu nuit est celui du logo.",
   "setupModeTitle": "Clair ou sombre",
-  "setupModeBody": "Automatique suit le réglage du téléphone.",
+  "setupModeBody": "Automatique suit le réglage de l'appareil.",
   "setupModeAuto": "Automatique",
   "setupModeLight": "Clair",
   "setupModeDark": "Sombre",
@@ -1238,7 +1238,7 @@
   "setupOfflineTitle": "Hors connexion",
   "setupOfflineBody": "Les titres que tu aimes peuvent se télécharger tout seuls, pour les écouter sans réseau.",
   "setupOfflineYes": "Télécharger mes titres aimés",
-  "setupOfflineYesDesc": "Chaque titre aimé est enregistré sur le téléphone.",
+  "setupOfflineYesDesc": "Chaque titre aimé est enregistré sur cet appareil.",
   "setupOfflineNo": "Je choisirai moi-même",
   "setupOfflineNoDesc": "Télécharge albums et playlists depuis leur menu.",
   "setupPermissionsTitle": "Autorisations",
@@ -1351,10 +1351,10 @@
   "sectionEPs": "EP",
   "sectionSingles": "Singles",
   "likedAlbums": "Albums aimés",
-  "localMusicLibrary": "Musique du téléphone",
+  "localMusicLibrary": "Musique de l'appareil",
   "mergeLocalLibrary": "Fusionner avec le serveur",
-  "mergeLocalLibrarySubtitle": "Affiche la musique du téléphone avec celle du serveur",
-  "localMusicStats": "Fichiers du téléphone",
+  "mergeLocalLibrarySubtitle": "Affiche la musique de l'appareil avec celle du serveur",
+  "localMusicStats": "Fichiers de l'appareil",
   "addMusicFolder": "Ajouter un dossier",
   "rescanLocalMusic": "Analyser à nouveau",
   "scanForMusic": "Chercher de la musique",
@@ -1449,8 +1449,8 @@
   "doneReordering": "Terminer",
   "downloadAlbum": "Télécharger l'album",
   "downloadPlaylist": "Télécharger la playlist",
-  "downloadedTapToRemove": "Téléchargé, touche pour retirer",
-  "downloadingTapToCancel": "Téléchargement en cours, touche pour annuler",
+  "downloadedTapToRemove": "Téléchargé · retirer le téléchargement",
+  "downloadingTapToCancel": "Téléchargement en cours · annuler",
   "removeDownloadsTitle": "Retirer les téléchargements ?",
   "removeAlbumDownloadsConfirm": "Retirer les {count} titres téléchargés de « {name} » ?",
   "removePlaylistDownloadsConfirm": "Retirer les {count} titres téléchargés de « {name} » ?",
@@ -1467,7 +1467,7 @@
   "offlineModeQuestion": "Passer hors connexion ?",
   "drumroll": "ROULEMENT DE TAMBOUR…",
   "readyToDiscoverTopSong": "Prêt à découvrir\nton titre n° 1 ?",
-  "tapToBegin": "Touche pour commencer",
+  "tapToBegin": "Commencer",
   "minutesListened": "MINUTES D'ÉCOUTE",
   "totalHours": "Heures au total",
   "uniqueTracks": "Titres différents",
@@ -1677,18 +1677,18 @@
   "loginHintCredentials": "Vérifie ton nom d'utilisateur et ton mot de passe, puis réessaie.",
   "loginHintServerPath": "Vérifie la fin de l'adresse du serveur (par exemple /navidrome).",
   "loginHintTimeout": "Le serveur a mis trop de temps à répondre. Vérifie ta connexion.",
-  "loginTapEnableSelfSigned": "Touche pour accepter les certificats autosignés",
+  "loginTapEnableSelfSigned": "Accepter les certificats autosignés",
   "loginClickEnableSelfSigned": "Clique pour accepter les certificats autosignés",
   "loginSelectMusicFiles": "Choisis tes fichiers de musique…",
-  "loginNoFilesSelected": "Aucun fichier choisi. Touche « Utiliser les fichiers du téléphone » et choisis ta musique.",
-  "localFilesDescription": "Écoute les fichiers audio de ce téléphone, sans serveur.",
+  "loginNoFilesSelected": "Aucun fichier choisi. Choisis « Utiliser les fichiers de l'appareil », puis ta musique.",
+  "localFilesDescription": "Écoute les fichiers audio de cet appareil, sans serveur.",
   "loginInsecureHttp": "Connexion HTTP non chiffrée : mots de passe et musique circulent en clair sur les réseaux publics. Préfère HTTPS.",
   "profileNameHint": "Par exemple : Maison, Travail",
   "clientCertPasswordHint": "Mot de passe du fichier .p12 ou .pfx",
   "serverUrlHint": "https://musique.exemple.fr",
   "loginUseServer": "Se connecter à un serveur",
   "connectSearching": "Recherche des enceintes et des téléviseurs…",
-  "connectNoDevices": "Aucun appareil trouvé. Le téléphone et l'enceinte doivent être sur le même réseau Wi-Fi, et l'enceinte allumée.",
+  "connectNoDevices": "Aucun appareil trouvé. Cet appareil et l'enceinte doivent être sur le même réseau Wi-Fi, et l'enceinte allumée.",
   "customizeHome": "Personnaliser l'accueil",
   "customizeHomeHint": "Glisse les rubriques pour les ranger, et masque celles dont tu ne te sers pas.",
   "customizeHomeReset": "Revenir à l'ordre d'origine",
