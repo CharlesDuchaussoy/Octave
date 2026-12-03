@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
+import '../octave/playback/quiet_start.dart';
 import '../services/audio_handler.dart';
 import '../services/local_music_service.dart';
 import '../services/services.dart';
@@ -368,11 +369,16 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
         DateTime.now().difference(_lastCacheUpdate!) > const Duration(hours: 6);
 
     if (shouldRefresh) {
-      Future.delayed(const Duration(seconds: 2), () {
-        if (!_isBackgroundSyncing) {
-          _syncFuture = _refreshAllDataInBackground();
-        }
-      });
+      // A library already saved can wait for the first song to play: the
+      // sync pages through the whole server and slowed its start in the car.
+      final wait = isLibraryEmpty
+          ? Future<void>.value()
+          : QuietStart.instance.done;
+      wait.then((_) => Future.delayed(const Duration(seconds: 2), () {
+            if (!_isBackgroundSyncing) {
+              _syncFuture = _refreshAllDataInBackground();
+            }
+          }));
     }
   }
 
