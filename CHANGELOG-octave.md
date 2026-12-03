@@ -4,6 +4,10 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Windows et Linux
+
+- Le titre suivant est ouvert avant la fin du titre en cours : moins de blanc ou de pause entre deux titres.
+
 ### Textes
 
 - Les messages ne parlent plus du « téléphone » sur un ordinateur : ils disent « cet appareil » (téléchargements, fichiers locaux, langue, enceintes, premiers réglages).
