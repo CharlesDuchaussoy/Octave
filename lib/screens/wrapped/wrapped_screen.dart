@@ -1004,7 +1004,7 @@ class _WrappedScreenState extends State<WrappedScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                l10n?.tapToBegin ?? 'Tap to begin',
+                l10n?.tapToBegin ?? 'Start',
                 style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,

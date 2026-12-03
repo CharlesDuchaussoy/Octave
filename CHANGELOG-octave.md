@@ -2,6 +2,13 @@
 
 Ce fichier liste les modifications d'Octave par rapport à [Musly](https://github.com/dddevid/Musly). Le journal de Musly lui-même est dans [CHANGELOG.md](CHANGELOG.md).
 
+## Prochaine version
+
+### Textes
+
+- Les messages ne parlent plus du « téléphone » sur un ordinateur : ils disent « cet appareil » (téléchargements, fichiers locaux, langue, enceintes, premiers réglages).
+- Les bulles d'aide et les boutons ne disent plus « touche pour… », qui n'a pas de sens à la souris.
+
 ## 1.0.1 — 1er décembre 2026
 
 ### Android Auto et lecture

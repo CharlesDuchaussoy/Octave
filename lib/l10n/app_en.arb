@@ -1758,11 +1758,11 @@
   "@downloadPlaylist": {
     "description": "Tooltip to download the whole playlist"
   },
-  "downloadedTapToRemove": "Downloaded — tap to remove",
+  "downloadedTapToRemove": "Downloaded · remove download",
   "@downloadedTapToRemove": {
     "description": "Tooltip when content is downloaded"
   },
-  "downloadingTapToCancel": "Downloading — tap to cancel",
+  "downloadingTapToCancel": "Downloading · cancel",
   "@downloadingTapToCancel": {
     "description": "Tooltip when download is in progress"
   },
@@ -1882,7 +1882,7 @@
   "@readyToDiscoverTopSong": {
     "description": "Playback suspense slide title"
   },
-  "tapToBegin": "Tap to begin",
+  "tapToBegin": "Start",
   "@tapToBegin": {
     "description": "Playback welcome slide button"
   },
@@ -2203,7 +2203,7 @@
   "@yourYearInSoundSubtitle": {
     "description": "Wrapped intro slide subtitle"
   },
-  "tapToBegin": "Tap to begin",
+  "tapToBegin": "Start",
   "@tapToBegin": {
     "description": "Wrapped intro tap to begin button"
   },
@@ -2635,7 +2635,7 @@
   "@setupModeTitle": {
     "description": "Title of the display mode step"
   },
-  "setupModeBody": "Automatic follows your phone's setting.",
+  "setupModeBody": "Automatic follows your device's setting.",
   "@setupModeBody": {
     "description": "Text of the display mode step"
   },
@@ -2727,7 +2727,7 @@
   "@setupOfflineYes": {
     "description": "Offline choice"
   },
-  "setupOfflineYesDesc": "Each song you like is saved on the phone.",
+  "setupOfflineYesDesc": "Each song you like is saved on this device.",
   "@setupOfflineYesDesc": {
     "description": "Offline choice description"
   },
@@ -3420,7 +3420,7 @@
   "@loginHintTimeout": {
     "description": "Login error hint"
   },
-  "loginTapEnableSelfSigned": "Tap to allow self-signed certificates",
+  "loginTapEnableSelfSigned": "Allow self-signed certificates",
   "@loginTapEnableSelfSigned": {
     "description": "Login error action on phones"
   },
@@ -3432,11 +3432,11 @@
   "@loginSelectMusicFiles": {
     "description": "Status while picking local files"
   },
-  "loginNoFilesSelected": "No file chosen. Tap \"Use phone files\" and choose your music.",
+  "loginNoFilesSelected": "No file chosen. Choose \"Use Local Files\", then your music.",
   "@loginNoFilesSelected": {
     "description": "Message when no local file was picked"
   },
-  "localFilesDescription": "Play the audio files of this phone, without a server.",
+  "localFilesDescription": "Play the audio files of this device, without a server.",
   "@localFilesDescription": {
     "description": "Local files mode description on the login screen"
   },
@@ -3464,7 +3464,7 @@
   "@connectSearching": {
     "description": "Shown while looking for Cast and UPnP devices"
   },
-  "connectNoDevices": "No device found. Your phone and the speaker must be on the same Wi-Fi network, and the speaker must be on.",
+  "connectNoDevices": "No device found. This device and the speaker must be on the same Wi-Fi network, and the speaker must be on.",
   "@connectNoDevices": {
     "description": "Shown when no Cast or UPnP device was found after a few seconds"
   },

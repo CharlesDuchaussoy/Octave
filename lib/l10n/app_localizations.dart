@@ -2683,13 +2683,13 @@ abstract class AppLocalizations {
   /// Tooltip when content is downloaded
   ///
   /// In en, this message translates to:
-  /// **'Downloaded — tap to remove'**
+  /// **'Downloaded · remove download'**
   String get downloadedTapToRemove;
 
   /// Tooltip when download is in progress
   ///
   /// In en, this message translates to:
-  /// **'Downloading — tap to cancel'**
+  /// **'Downloading · cancel'**
   String get downloadingTapToCancel;
 
   /// Dialog title for removing downloaded songs
@@ -2791,7 +2791,7 @@ abstract class AppLocalizations {
   /// Wrapped intro tap to begin button
   ///
   /// In en, this message translates to:
-  /// **'Tap to begin'**
+  /// **'Start'**
   String get tapToBegin;
 
   /// Wrapped minutes slide header
@@ -3859,7 +3859,7 @@ abstract class AppLocalizations {
   /// Text of the display mode step
   ///
   /// In en, this message translates to:
-  /// **'Automatic follows your phone\'s setting.'**
+  /// **'Automatic follows your device\'s setting.'**
   String get setupModeBody;
 
   /// Display mode following the system
@@ -3997,7 +3997,7 @@ abstract class AppLocalizations {
   /// Offline choice description
   ///
   /// In en, this message translates to:
-  /// **'Each song you like is saved on the phone.'**
+  /// **'Each song you like is saved on this device.'**
   String get setupOfflineYesDesc;
 
   /// Offline choice
@@ -5017,7 +5017,7 @@ abstract class AppLocalizations {
   /// Login error action on phones
   ///
   /// In en, this message translates to:
-  /// **'Tap to allow self-signed certificates'**
+  /// **'Allow self-signed certificates'**
   String get loginTapEnableSelfSigned;
 
   /// Login error action on computers
@@ -5035,13 +5035,13 @@ abstract class AppLocalizations {
   /// Message when no local file was picked
   ///
   /// In en, this message translates to:
-  /// **'No file chosen. Tap \"Use phone files\" and choose your music.'**
+  /// **'No file chosen. Choose \"Use Local Files\", then your music.'**
   String get loginNoFilesSelected;
 
   /// Local files mode description on the login screen
   ///
   /// In en, this message translates to:
-  /// **'Play the audio files of this phone, without a server.'**
+  /// **'Play the audio files of this device, without a server.'**
   String get localFilesDescription;
 
   /// Warning for http:// server addresses
@@ -5083,7 +5083,7 @@ abstract class AppLocalizations {
   /// Shown when no Cast or UPnP device was found after a few seconds
   ///
   /// In en, this message translates to:
-  /// **'No device found. Your phone and the speaker must be on the same Wi-Fi network, and the speaker must be on.'**
+  /// **'No device found. This device and the speaker must be on the same Wi-Fi network, and the speaker must be on.'**
   String get connectNoDevices;
 
   /// Title of the screen ordering and hiding home rows

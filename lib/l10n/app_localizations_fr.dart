@@ -73,7 +73,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get homeSectionPhoneMixes => 'Mix faits sur le téléphone';
+  String get homeSectionPhoneMixes => 'Mix faits sur cet appareil';
 
   @override
   String get favoritePlaylists => 'Playlists favorites';
@@ -342,7 +342,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get selectLanguage => 'Choisir la langue';
 
   @override
-  String get systemDefault => 'Langue du téléphone';
+  String get systemDefault => 'Langue de l\'appareil';
 
   @override
   String get communityTranslations => 'Traductions';
@@ -367,17 +367,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get likedAlbums => 'Albums aimés';
 
   @override
-  String get localMusicLibrary => 'Musique du téléphone';
+  String get localMusicLibrary => 'Musique de l\'appareil';
 
   @override
   String get mergeLocalLibrary => 'Fusionner avec le serveur';
 
   @override
   String get mergeLocalLibrarySubtitle =>
-      'Affiche la musique du téléphone avec celle du serveur';
+      'Affiche la musique de l\'appareil avec celle du serveur';
 
   @override
-  String get localMusicStats => 'Fichiers du téléphone';
+  String get localMusicStats => 'Fichiers de l\'appareil';
 
   @override
   String get addMusicFolder => 'Ajouter un dossier';
@@ -532,7 +532,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String downloadLibraryConfirm(int count) {
-    return '$count titres vont être téléchargés sur ce téléphone. Cela peut prendre du temps et beaucoup de place.\n\nContinuer ?';
+    return '$count titres vont être téléchargés sur cet appareil. Cela peut prendre du temps et beaucoup de place.\n\nContinuer ?';
   }
 
   @override
@@ -630,7 +630,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get removeDownload => 'Supprimer le téléchargement';
 
   @override
-  String get removeDownloadConfirm => 'Retirer ce titre du téléphone ?';
+  String get removeDownloadConfirm => 'Retirer ce titre de cet appareil ?';
 
   @override
   String get downloadRemoved => 'Téléchargement supprimé';
@@ -810,7 +810,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get connect => 'Se connecter';
 
   @override
-  String get useLocalFiles => 'Utiliser les fichiers du téléphone';
+  String get useLocalFiles => 'Utiliser les fichiers de l\'appareil';
 
   @override
   String get startingScan => 'Analyse en cours…';
@@ -820,7 +820,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Autorise l\'accès au stockage pour trouver la musique';
 
   @override
-  String get noMusicFilesFound => 'Aucun fichier audio trouvé sur ce téléphone';
+  String get noMusicFilesFound => 'Aucun fichier audio trouvé sur cet appareil';
 
   @override
   String get remove => 'Retirer';
@@ -868,7 +868,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get skipThisVersion => 'Ignorer cette version';
 
   @override
-  String get localFilesModeBanner => 'Mode fichiers du téléphone';
+  String get localFilesModeBanner => 'Mode fichiers de l\'appareil';
 
   @override
   String get offlineModeBanner =>
@@ -1447,11 +1447,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get downloadPlaylist => 'Télécharger la playlist';
 
   @override
-  String get downloadedTapToRemove => 'Téléchargé, touche pour retirer';
+  String get downloadedTapToRemove => 'Téléchargé · retirer le téléchargement';
 
   @override
-  String get downloadingTapToCancel =>
-      'Téléchargement en cours, touche pour annuler';
+  String get downloadingTapToCancel => 'Téléchargement en cours · annuler';
 
   @override
   String get removeDownloadsTitle => 'Retirer les téléchargements ?';
@@ -1518,7 +1517,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get readyToDiscoverTopSong => 'Prêt à découvrir\nton titre n° 1 ?';
 
   @override
-  String get tapToBegin => 'Touche pour commencer';
+  String get tapToBegin => 'Commencer';
 
   @override
   String get minutesListened => 'MINUTES D\'ÉCOUTE';
@@ -2106,7 +2105,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setupModeTitle => 'Clair ou sombre';
 
   @override
-  String get setupModeBody => 'Automatique suit le réglage du téléphone.';
+  String get setupModeBody => 'Automatique suit le réglage de l\'appareil.';
 
   @override
   String get setupModeAuto => 'Automatique';
@@ -2182,7 +2181,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get setupOfflineYesDesc =>
-      'Chaque titre aimé est enregistré sur le téléphone.';
+      'Chaque titre aimé est enregistré sur cet appareil.';
 
   @override
   String get setupOfflineNo => 'Je choisirai moi-même';
@@ -2756,8 +2755,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le serveur a mis trop de temps à répondre. Vérifie ta connexion.';
 
   @override
-  String get loginTapEnableSelfSigned =>
-      'Touche pour accepter les certificats autosignés';
+  String get loginTapEnableSelfSigned => 'Accepter les certificats autosignés';
 
   @override
   String get loginClickEnableSelfSigned =>
@@ -2768,11 +2766,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get loginNoFilesSelected =>
-      'Aucun fichier choisi. Touche « Utiliser les fichiers du téléphone » et choisis ta musique.';
+      'Aucun fichier choisi. Choisis « Utiliser les fichiers de l\'appareil », puis ta musique.';
 
   @override
   String get localFilesDescription =>
-      'Écoute les fichiers audio de ce téléphone, sans serveur.';
+      'Écoute les fichiers audio de cet appareil, sans serveur.';
 
   @override
   String get loginInsecureHttp =>
@@ -2795,7 +2793,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectNoDevices =>
-      'Aucun appareil trouvé. Le téléphone et l\'enceinte doivent être sur le même réseau Wi-Fi, et l\'enceinte allumée.';
+      'Aucun appareil trouvé. Cet appareil et l\'enceinte doivent être sur le même réseau Wi-Fi, et l\'enceinte allumée.';
 
   @override
   String get customizeHome => 'Personnaliser l\'accueil';
