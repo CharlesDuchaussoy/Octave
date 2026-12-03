@@ -36,6 +36,7 @@ import '../services/android_auto_service.dart';
 import '../octave/cast/cast_queue.dart';
 import '../octave/playback/song_cache.dart';
 import '../octave/playback/playback_recovery.dart';
+import '../octave/playback/position_checkpoint.dart';
 import '../octave/playback/quiet_start.dart';
 import '../octave/server/playback_reporter.dart';
 import '../octave/server/queue_handoff.dart';
@@ -238,6 +239,24 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _persistDebounceTimer = Timer(const Duration(milliseconds: 200), () async {
       await _saveQueueStateImmediate();
     });
+  }
+
+  final PositionCheckpoint _checkpoint = PositionCheckpoint();
+
+  /// Saves only where the current song is, every few seconds of playback,
+  /// so a song cut by Android resumes near its place (see
+  /// [PositionCheckpoint]). The queue itself is saved on its changes.
+  Future<void> _savePosition() async {
+    try {
+      _prefs ??= await SharedPreferences.getInstance();
+      final song = _currentSong;
+      if (_prefs == null || song == null) return;
+      await _prefs!.setInt(_keyQueueIndex, _currentIndex);
+      await _prefs!.setString(_keyQueueSongId, song.id);
+      await _prefs!.setInt(_keyQueuePosition, _position.inMilliseconds);
+    } catch (e) {
+      debugPrint('Error saving position: $e');
+    }
   }
 
   Future<void> _saveQueueStateImmediate() async {
@@ -1020,6 +1039,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         if (_audioPlayer.audioSource == null) return;
 
         _position = position;
+        final song = _currentSong;
+        if (song != null &&
+            !_isPlayingRadio &&
+            _queue.isNotEmpty &&
+            _checkpoint.due(song.id, position)) {
+          _savePosition();
+        }
         _recovery.progressed(_currentSong?.id ?? '', position);
         _positionController.add(position);
         _checkAndPreloadNextSong(position);
@@ -1127,7 +1153,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _audioHandler.setRecovering(true, position: _position);
     // just_audio goes on with the next song by itself: keep it silent.
     _audioPlayer.pause().catchError((_) {});
-    _recovery.start(song.id, _position).catchError((Object e) {
+    _recovery
+        .start(song.id, _position,
+            limit: starting ? _startRecoveryLimit : null)
+        .catchError((Object e) {
       debugPrint('[Player] recovery failed: $e');
       _endRecovery();
     });
@@ -2724,23 +2753,43 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     );
   }
 
+  /// A song that never started stops retrying after this: in the car, Play
+  /// could otherwise wait up to [PlaybackRecovery.maxWait] in silence.
+  static const _startRecoveryLimit = Duration(seconds: 60);
+
+  /// A load that takes longer than this counts as a failed stream, so the
+  /// recovery takes over instead of waiting without end.
+  static const _loadTimeout = Duration(seconds: 30);
+
   Future<void> _buildAndSetConcatenatingSource({
     required int initialIndex,
     Duration? initialPosition,
   }) async {
+    final watch = Stopwatch()..start();
     // Addresses need the server, the quality settings and the downloads.
     await _subsonicService.startup;
+    debugPrint('[Start] server ready after ${watch.elapsedMilliseconds} ms');
     await _transcodingService.ready;
     await _offlineReady;
+    debugPrint('[Start] downloads known after ${watch.elapsedMilliseconds} ms');
     final children = await Future.wait(_queue.map(_buildAudioSourceForSong));
     _concatenatingSource = ConcatenatingAudioSource(children: children);
-    await _audioPlayer.setAudioSource(
+    debugPrint('[Start] loading song ${initialIndex + 1}/${children.length} '
+        'at ${initialPosition ?? Duration.zero}, '
+        'bitrate ${_transcodingService.streamBitRate ?? "original"}');
+    await _audioPlayer
+        .setAudioSource(
       _concatenatingSource!,
       initialIndex: initialIndex,
       // Loading at the start and seeking after would download twice.
       initialPosition: initialPosition,
       preload: true,
-    );
+    )
+        .timeout(_loadTimeout, onTimeout: () {
+      debugPrint('[Start] load timed out after ${watch.elapsedMilliseconds} ms');
+      throw PlayerException(0, 'Load timed out');
+    });
+    debugPrint('[Start] song loaded after ${watch.elapsedMilliseconds} ms');
     _needsReload = false;
     _audioHandler.setRecovering(false);
   }

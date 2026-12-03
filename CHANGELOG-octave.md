@@ -8,10 +8,27 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 - Au lancement, la reprise des téléchargements et la mise à jour de la bibliothèque attendent que le premier titre joue, ou 30 secondes au plus : en voiture, elles ne partagent plus la connexion avec ce titre.
 
+### Android Auto
+
+- Un titre qui ne démarre pas cesse de réessayer au bout d'une minute, au lieu de dix, et un titre qui met plus de 30 secondes à se charger est relancé. En voiture, Lecture ne reste plus des minutes en silence : un nouvel appui relance le titre.
+- Le journal de l'app note chaque étape du démarrage d'un titre, pour trouver ce qui reste lent en voiture.
+
+### Lecture
+
+- La position dans le titre est enregistrée toutes les 5 secondes pendant la lecture. Si Android ferme Octave, écran éteint, le titre reprend à quelques secondes près au lieu de repartir du début.
+
+### Playlists
+
+- Une playlist se trie par titre, artiste, album, année, ajouts récents ou durée, ou garde son ordre, à l'endroit ou à l'envers. « Tout lire » suit l'ordre affiché, et chaque playlist garde son tri sur l'appareil. La playlist n'est pas modifiée sur le serveur.
+
 ### Textes
 
 - Les messages ne parlent plus du « téléphone » sur un ordinateur : ils disent « cet appareil » (téléchargements, fichiers locaux, langue, enceintes, premiers réglages).
 - Les bulles d'aide et les boutons ne disent plus « touche pour… », qui n'a pas de sens à la souris.
+
+### Ordinateur
+
+- Sur Windows et Linux, la qualité « en données mobiles » et la qualité automatique selon le réseau ne sont plus proposées : un ordinateur a une seule qualité, dans les réglages comme au premier lancement. Elle n'est plus remplacée par la qualité mobile sur un réseau que le système ne reconnaît pas (VPN par exemple).
 
 ## 1.0.1 — 1er décembre 2026
 
