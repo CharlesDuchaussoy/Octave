@@ -12,6 +12,23 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // display the application name "Octave" instead of "App sconosciuta".
   ::SetCurrentProcessExplicitAppUserModelID(L"Octave");
 
+  // One Octave at a time: a second one would play over the first and write
+  // to the same saved settings and downloads. Show the open window instead.
+  // The mutex stays held until the process ends.
+  ::CreateMutexW(nullptr, TRUE, L"Local\\io.github.charlesduchaussoy.octave");
+  if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+    HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Octave");
+    if (existing != nullptr) {
+      if (::IsIconic(existing)) {
+        ::ShowWindow(existing, SW_RESTORE);
+      } else {
+        ::ShowWindow(existing, SW_SHOW);
+      }
+      ::SetForegroundWindow(existing);
+    }
+    return EXIT_SUCCESS;
+  }
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {

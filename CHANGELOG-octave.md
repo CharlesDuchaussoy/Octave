@@ -14,6 +14,8 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 - L'installateur fournit les fichiers Visual C++ dont Octave a besoin : l'app démarre aussi sur un PC où ils manquaient.
 
+- Ouvrir Octave quand il est déjà ouvert ramène sa fenêtre au premier plan, au lieu d'en lancer un deuxième.
+
 - Le panneau multimédia de Windows reçoit le titre et la pochette une seule fois par titre, et non plus chaque seconde. La pochette y vient du serveur, car Windows n'affiche pas un fichier local.
 
 ### Démarrage
