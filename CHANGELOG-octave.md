@@ -4,28 +4,14 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
-### Windows et Linux
-
-- Avec « Masquer la barre de titre », Octave affiche une fine barre en haut de la fenêtre : on peut la déplacer, l'agrandir d'un double-clic, la réduire ou la fermer.
-
-- Le titre suivant est ouvert avant la fin du titre en cours : moins de blanc ou de pause entre deux titres.
-
-### Windows
-
-- Ouvrir Octave quand il est déjà ouvert ramène sa fenêtre au premier plan, au lieu d'en lancer un deuxième.
-
-- L'installateur fournit les fichiers Visual C++ dont Octave a besoin : l'app démarre aussi sur un PC où ils manquaient.
-
-- Le panneau multimédia de Windows reçoit le titre et la pochette une seule fois par titre, et non plus chaque seconde. La pochette y vient du serveur, car Windows n'affiche pas un fichier local.
-
-### Démarrage
-
-- Au lancement, la reprise des téléchargements et la mise à jour de la bibliothèque attendent que le premier titre joue, ou 30 secondes au plus : en voiture, elles ne partagent plus la connexion avec ce titre.
-
 ### Android Auto
 
 - Un titre qui ne démarre pas cesse de réessayer au bout d'une minute, au lieu de dix, et un titre qui met plus de 30 secondes à se charger est relancé. En voiture, Lecture ne reste plus des minutes en silence : un nouvel appui relance le titre.
 - Le journal de l'app note chaque étape du démarrage d'un titre, pour trouver ce qui reste lent en voiture.
+
+### Démarrage
+
+- Au lancement, la reprise des téléchargements et la mise à jour de la bibliothèque attendent que le premier titre joue, ou 30 secondes au plus : en voiture, elles ne partagent plus la connexion avec ce titre.
 
 ### Lecture
 
@@ -42,8 +28,16 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ### Ordinateur
 
+- Avec « Masquer la barre de titre », Octave affiche une fine barre en haut de la fenêtre : on peut la déplacer, l'agrandir d'un double-clic, la réduire ou la fermer.
+- Le titre suivant est ouvert avant la fin du titre en cours : moins de blanc ou de pause entre deux titres.
 - Sur Windows et Linux, la qualité « en données mobiles » et la qualité automatique selon le réseau ne sont plus proposées : un ordinateur a une seule qualité, dans les réglages comme au premier lancement. Elle n'est plus remplacée par la qualité mobile sur un réseau que le système ne reconnaît pas (VPN par exemple).
 - Sur ordinateur, le curseur de volume de l'écran de lecture ne règle plus que le volume d'Octave, et non plus celui de tout l'ordinateur : le son ne baisse plus deux fois.
+
+### Windows
+
+- Ouvrir Octave quand il est déjà ouvert ramène sa fenêtre au premier plan, au lieu d'en lancer un deuxième.
+- L'installateur fournit les fichiers Visual C++ dont Octave a besoin : l'app démarre aussi sur un PC où ils manquaient.
+- Le panneau multimédia de Windows reçoit le titre et la pochette une seule fois par titre, et non plus chaque seconde. La pochette y vient du serveur, car Windows n'affiche pas un fichier local.
 
 ## 1.0.1 — 1er décembre 2026
 
