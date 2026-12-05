@@ -65,6 +65,9 @@ void main() async {
   try {
     // The name in the volume mixer.
     JustAudioMediaKit.title = 'Octave';
+    // Opens the next song before the current one ends, as Android does:
+    // without it, mpv opened it only at the change, with a gap or a pause.
+    JustAudioMediaKit.prefetchPlaylist = true;
     JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
   } catch (e) {
     debugPrint('MediaKit init failed: $e');

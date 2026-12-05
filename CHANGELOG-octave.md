@@ -8,6 +8,8 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 - Avec « Masquer la barre de titre », Octave affiche une fine barre en haut de la fenêtre : on peut la déplacer, l'agrandir d'un double-clic, la réduire ou la fermer.
 
+- Le titre suivant est ouvert avant la fin du titre en cours : moins de blanc ou de pause entre deux titres.
+
 ### Windows
 
 - Le panneau multimédia de Windows reçoit le titre et la pochette une seule fois par titre, et non plus chaque seconde. La pochette y vient du serveur, car Windows n'affiche pas un fichier local.
