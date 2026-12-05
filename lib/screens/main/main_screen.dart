@@ -7,6 +7,7 @@ import 'package:musly/services/local_music_service.dart';
 import 'package:musly/services/recommendation_service.dart';
 import 'package:musly/services/theme_service.dart';
 import 'package:musly/services/usage_time_service.dart';
+import 'package:musly/octave/desktop/window_bar.dart';
 import 'package:musly/octave/widgets/glass.dart';
 import 'package:musly/theme/app_theme.dart';
 import 'package:musly/utils/navigation_helper.dart';
@@ -153,6 +154,7 @@ class _MainScreenState extends State<MainScreen> {
       final content = Scaffold(
         body: Column(
           children: [
+            const OctaveWindowBar(),
             Expanded(
               child: Row(
                 children: [
