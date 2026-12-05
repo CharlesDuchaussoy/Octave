@@ -4,9 +4,17 @@ Ce fichier liste les modifications d'Octave par rapport à [Musly](https://githu
 
 ## Prochaine version
 
+### Windows et Linux
+
+- Avec « Masquer la barre de titre », Octave affiche une fine barre en haut de la fenêtre : on peut la déplacer, l'agrandir d'un double-clic, la réduire ou la fermer.
+
+- Le titre suivant est ouvert avant la fin du titre en cours : moins de blanc ou de pause entre deux titres.
+
 ### Windows
 
 - Ouvrir Octave quand il est déjà ouvert ramène sa fenêtre au premier plan, au lieu d'en lancer un deuxième.
+
+- L'installateur fournit les fichiers Visual C++ dont Octave a besoin : l'app démarre aussi sur un PC où ils manquaient.
 
 - Le panneau multimédia de Windows reçoit le titre et la pochette une seule fois par titre, et non plus chaque seconde. La pochette y vient du serveur, car Windows n'affiche pas un fichier local.
 
