@@ -191,6 +191,20 @@ jobs:
 
       - run: flutter build windows --release
 
+      # A Flutter app needs the Visual C++ runtime. A new PC may not have it,
+      # and the app then fails at launch with a missing DLL error: ship the
+      # three DLLs next to octave.exe, as Flutter's Windows docs advise.
+      - name: Add the Visual C++ runtime
+        shell: pwsh
+        run: |
+          $release = "build\windows\x64\runner\Release"
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+            $source = Join-Path $env:WINDIR "System32\$dll"
+            if (-not (Test-Path $source)) { throw "$dll not found on the runner" }
+            Copy-Item $source $release
+          }
+          Get-ChildItem $release -Filter "*140*.dll"
+
       - name: Build the installer
         shell: pwsh
         run: |
