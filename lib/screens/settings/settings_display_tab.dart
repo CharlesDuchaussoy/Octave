@@ -17,6 +17,7 @@ import 'package:musly/widgets/settings/settings_icon_badge.dart';
 import 'package:musly/utils/context_extensions.dart';
 import 'package:musly/services/storage_service.dart';
 import 'package:window_manager/window_manager.dart';
+import '../../octave/desktop/window_bar.dart';
 import 'package:musly/octave/widgets/scroll_end_padding.dart';
 import 'package:musly/octave/home/home_layout_screen.dart';
 import 'package:musly/widgets/settings/settings_list_tile.dart';
@@ -652,6 +653,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
           try {
             await windowManager.setTitleBarStyle(
                 val ? TitleBarStyle.hidden : TitleBarStyle.normal);
+            windowTitleBarHidden.value = val;
           } catch (_) {}
         }
       },
